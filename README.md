@@ -1,9 +1,9 @@
 # YC-S3-02 Zigbee Gateway Hub SDK
 
-**GitHub:** [portworld-solu/SM-43P-ESP32-S3-02](https://github.com/portworld-solu/SM-43P-ESP32-S3-02) · 本树是分支 **`product/zb-gw`**（说明见根目录 [BRANCH.md](./BRANCH.md)）
+**GitHub:** [portworld-solu/YC-SM43P-ESP32-02](https://github.com/portworld-solu/YC-SM43P-ESP32-02) · 本树是分支 **`product/zb-gw`**（说明见根目录 [BRANCH.md](./BRANCH.md)）
 
 ```powershell
-git clone -b product/zb-gw --single-branch https://github.com/portworld-solu/SM-43P-ESP32-S3-02.git SM43P-02-zb-gw
+git clone -b product/zb-gw --single-branch https://github.com/portworld-solu/YC-SM43P-ESP32-02.git SM43P-02-zb-gw
 ```
 
 独立产品工程：屏中控 + ZYZBP008 Zigbee 协调器（Host 默认 **ASH/EZSP**，可自动回落知易 `0xFE`）。

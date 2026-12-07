@@ -23,9 +23,9 @@
 
 ```text
 YC-SM43P-ESP32-S3                 ← 第一代板 Hub SDK
-SM-43P-ESP32-S3-02  main          ← YC-S3-02 Hub SDK（RS485 默认）
-SM-43P-ESP32-S3-02  product/zb-gw ← 本工程：Zigbee 网关
-SM-43P-ESP32-S3-02  product/efc   ← LVGL9 EFC / GIF 演示
+YC-SM43P-ESP32-02  main          ← YC-S3-02 Hub SDK（RS485 默认）
+YC-SM43P-ESP32-02  product/zb-gw ← 本工程：Zigbee 网关
+YC-SM43P-ESP32-02  product/efc   ← LVGL9 EFC / GIF 演示
 ```
 
 ---

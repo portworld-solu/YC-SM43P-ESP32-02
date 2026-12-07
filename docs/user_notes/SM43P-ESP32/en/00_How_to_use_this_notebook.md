@@ -31,8 +31,7 @@
 5. For parameters: `5、How to change parameters`, then `5-1` / `5-2` as needed  
 6. For UI skinning: `6、How to change the UI`  
 7. For RS485 field control: `7、Control devices over RS485`  
-8. To switch UART0 between RS485 and Zigbee: `8、Switch Zigbee and RS485`  
-9. For API / paths: appendix `A、API and path cheat sheet`  
+8. For API / paths: appendix `A、API and path cheat sheet`  
 
 Success criteria: the reader knows which note to open next.
 

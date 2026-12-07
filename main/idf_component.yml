@@ -1,18 +1,20 @@
-## IDF Component Manager Manifest File
-## Customer SDK: LCD/touch/LVGL + NCA9555 expander (required by closed board_bsp.a)
+## YC-S3-02 · ESP-EFC + GIF demo on LVGL 9
+## lv_efc requires LVGL9 (CONFIG_ESP_EFC_LVGL_WIDGET=y).
 dependencies:
   esp_lcd_panel_io_additions:
-    version: ^1
+    version: "^1"
   esp_lcd_st7701:
-    version: '*'
+    version: "*"
   esp_lcd_touch_gt911:
-    version: '*'
+    version: "*"
   espressif/esp_lvgl_port:
-    version: '^2'
+    version: "^2"
     public: true
   lvgl/lvgl:
-    version: '8.4.*'
+    version: "^9.2.0"
     public: true
-  espressif/ch390: ^0.4.0
+  espressif/ch390: "^0.4.0"
   espressif/esp_io_expander: "^1.2.0"
   espressif/esp_io_expander_tca95xx_16bit: "^2.0.2"
+  espressif/esp_efc_codec:
+    version: "^1.1.0"

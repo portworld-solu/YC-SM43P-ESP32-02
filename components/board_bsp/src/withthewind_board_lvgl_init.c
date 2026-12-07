@@ -257,22 +257,91 @@ i2c_master_bus_handle_t board_i2c_get_handle(void)
     return s_i2c_bus;
 }
 
-/* Serialize GT911 with ALS / expander peers on the same TP I2C bus. */
-static void (*s_tp_orig_read)(lv_indev_drv_t *drv, lv_indev_data_t *data);
+/*
+ * Serialize GT911 with ALS / expander peers on the same TP I2C bus.
+ *
+ * esp_lvgl_port LVGL9 touch path uses ESP_ERROR_CHECK on I2C errors → abort.
+ * Transient NACKs / bus contention (GIF decode load, shared-bus peers) are
+ * normal on this board; treat them as "no touch" instead of panicking.
+ */
+static esp_lcd_touch_handle_t s_tp_handle;
+static int64_t s_tp_err_log_us;
 
-static void board_tp_indev_read(lv_indev_drv_t *drv, lv_indev_data_t *data)
+static void board_tp_log_soft_fail(esp_err_t err)
 {
-    if (s_tp_orig_read == NULL) {
-        data->state = LV_INDEV_STATE_RELEASED;
+    const int64_t now = esp_timer_get_time();
+    if ((now - s_tp_err_log_us) < 2000000) {
         return;
     }
-    if (board_tp_i2c_exclusive_held() || !board_tp_i2c_lock(25)) {
-        data->state = LV_INDEV_STATE_RELEASED;
+    s_tp_err_log_us = now;
+    ESP_LOGW(TAG, "GT911 soft-fail: %s (ignored)", esp_err_to_name(err));
+}
+
+#if LVGL_VERSION_MAJOR >= 9
+static void board_tp_indev_read(lv_indev_t *indev, lv_indev_data_t *data)
+{
+    (void)indev;
+    data->state = LV_INDEV_STATE_RELEASED;
+    if (s_tp_handle == NULL) {
         return;
     }
-    s_tp_orig_read(drv, data);
+    if (board_tp_i2c_exclusive_held() || !board_tp_i2c_lock(40)) {
+        return;
+    }
+
+    esp_err_t err = esp_lcd_touch_read_data(s_tp_handle);
+    if (err != ESP_OK) {
+        board_tp_log_soft_fail(err);
+        board_tp_i2c_unlock();
+        return;
+    }
+
+    esp_lcd_touch_point_data_t pts[CONFIG_ESP_LCD_TOUCH_MAX_POINTS] = {0};
+    uint8_t cnt = 0;
+    err = esp_lcd_touch_get_data(s_tp_handle, pts, &cnt, CONFIG_ESP_LCD_TOUCH_MAX_POINTS);
+    if (err != ESP_OK) {
+        board_tp_log_soft_fail(err);
+        board_tp_i2c_unlock();
+        return;
+    }
+
+    if (cnt > 0) {
+        data->point.x = pts[0].x;
+        data->point.y = pts[0].y;
+        data->state = LV_INDEV_STATE_PRESSED;
+    }
     board_tp_i2c_unlock();
 }
+#else
+static void board_tp_indev_read(lv_indev_drv_t *drv, lv_indev_data_t *data)
+{
+    (void)drv;
+    data->state = LV_INDEV_STATE_RELEASED;
+    if (s_tp_handle == NULL) {
+        return;
+    }
+    if (board_tp_i2c_exclusive_held() || !board_tp_i2c_lock(40)) {
+        return;
+    }
+
+    esp_err_t err = esp_lcd_touch_read_data(s_tp_handle);
+    if (err != ESP_OK) {
+        board_tp_log_soft_fail(err);
+        board_tp_i2c_unlock();
+        return;
+    }
+
+    uint16_t x[1] = {0};
+    uint16_t y[1] = {0};
+    uint8_t cnt = 0;
+    if (esp_lcd_touch_get_coordinates(s_tp_handle, x, y, NULL, &cnt, 1) && cnt > 0) {
+        data->point.x = x[0];
+        data->point.y = y[0];
+        data->state = LV_INDEV_STATE_PRESSED;
+    }
+    board_tp_i2c_unlock();
+}
+#endif
 
 /* -------------------------------
  * Touch init (GT911)
@@ -354,9 +423,34 @@ static void board_lcd_sync_fb_to_psram(const void *fb, size_t nbytes)
     esp_cache_msync((void *)fb, nbytes, ESP_CACHE_MSYNC_FLAG_DIR_C2M | ESP_CACHE_MSYNC_FLAG_UNALIGNED);
 }
 
-static void (*s_lvgl_port_flush_cb)(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_map);
+#if LVGL_VERSION_MAJOR >= 9
+static void (*s_lvgl_port_flush_cb)(lv_display_t *disp, const lv_area_t *area, uint8_t *color_map);
 
 /** PSRAM FB + bounce buffer: flush CPU cache before esp_lvgl_port calls draw_bitmap. */
+static void board_lvgl_flush_sync_cb(lv_display_t *disp, const lv_area_t *area, uint8_t *color_map)
+{
+#if CONFIG_BSP_DISPLAY_LVGL_AVOID_TEAR && CONFIG_BSP_LCD_RGB_BUFFER_NUMS >= 2
+    if (disp != NULL && color_map != NULL) {
+        const uint32_t full_px =
+            (uint32_t)lv_display_get_horizontal_resolution(disp) *
+            (uint32_t)lv_display_get_vertical_resolution(disp);
+        const size_t fb_bytes = (size_t)full_px * sizeof(uint16_t);
+        if (lv_display_flush_is_last(disp)) {
+            board_lcd_sync_fb_to_psram(color_map, fb_bytes);
+        }
+    }
+#else
+    (void)disp;
+    (void)area;
+    (void)color_map;
+#endif
+    if (s_lvgl_port_flush_cb != NULL) {
+        s_lvgl_port_flush_cb(disp, area, color_map);
+    }
+}
+#else
+static void (*s_lvgl_port_flush_cb)(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_map);
+
 static void board_lvgl_flush_sync_cb(lv_disp_drv_t *drv, const lv_area_t *area, lv_color_t *color_map)
 {
 #if CONFIG_BSP_DISPLAY_LVGL_AVOID_TEAR && CONFIG_BSP_LCD_RGB_BUFFER_NUMS >= 2
@@ -377,6 +471,7 @@ static void board_lvgl_flush_sync_cb(lv_disp_drv_t *drv, const lv_area_t *area, 
         s_lvgl_port_flush_cb(drv, area, color_map);
     }
 }
+#endif
 
 /** Fill all RGB frame buffers with one RGB565 color (PSRAM defaults to 0xFF = white). */
 static esp_err_t board_lcd_fill_frame_buffers(uint16_t color565, void **out_fb0)
@@ -662,7 +757,9 @@ esp_err_t board_display_start_with_lvgl_cfg(const lvgl_port_cfg_t *lvgl_cfg)
         .monochrome = false,
         .hres = BOARD_LCD_H_RES,
         .vres = BOARD_LCD_V_RES,
-
+#if LVGL_VERSION_MAJOR >= 9
+        .color_format = LV_COLOR_FORMAT_RGB565,
+#endif
         .rotation = {
             .swap_xy = false,
             .mirror_x = false,
@@ -673,6 +770,9 @@ esp_err_t board_display_start_with_lvgl_cfg(const lvgl_port_cfg_t *lvgl_cfg)
             .sw_rotate = false,
             .buff_dma = false,
             .buff_spiram = false,
+#if LVGL_VERSION_MAJOR >= 9
+            .swap_bytes = false,
+#endif
 #if CONFIG_BSP_DISPLAY_LVGL_AVOID_TEAR && CONFIG_BSP_LCD_RGB_BUFFER_NUMS >= 2
             /* Espressif RGB avoid-tear: direct_mode + panel FBs + bounce (stable on PSRAM). */
             .full_refresh = 0,
@@ -699,6 +799,18 @@ esp_err_t board_display_start_with_lvgl_cfg(const lvgl_port_cfg_t *lvgl_cfg)
     /* Hold LVGL refr until app finishes ui_init — otherwise taskLVGL may paint the
      * default screen (white) into the RGB frame buffers before main locks. */
     lvgl_port_lock(0);
+#if LVGL_VERSION_MAJOR >= 9
+    lv_display_t *disp = lvgl_port_add_disp_rgb(&disp_cfg, &rgb_cfg);
+    if (disp != NULL) {
+        s_lvgl_port_flush_cb = lv_display_get_flush_cb(disp);
+        lv_display_set_flush_cb(disp, board_lvgl_flush_sync_cb);
+        lv_timer_t *refr = lv_display_get_refr_timer(disp);
+        if (refr != NULL) {
+            lv_timer_pause(refr);
+        }
+        (void)board_lcd_fill_frame_buffers(0x0000, NULL);
+    }
+#else
     lv_disp_t *disp = lvgl_port_add_disp_rgb(&disp_cfg, &rgb_cfg);
     if (disp != NULL) {
         if (disp->driver != NULL && disp->driver->flush_cb != NULL) {
@@ -712,6 +824,7 @@ esp_err_t board_display_start_with_lvgl_cfg(const lvgl_port_cfg_t *lvgl_cfg)
         }
         (void)board_lcd_fill_frame_buffers(0x0000, NULL);
     }
+#endif
     lvgl_port_unlock();
     ESP_RETURN_ON_FALSE(disp != NULL, ESP_FAIL, TAG, "lvgl_port_add_disp_rgb failed");
 
@@ -738,10 +851,15 @@ esp_err_t board_display_start_with_lvgl_cfg(const lvgl_port_cfg_t *lvgl_cfg)
         if (indev == NULL) {
             ESP_LOGE(TAG, "lvgl_port_add_touch failed");
         } else {
-            if (indev->driver != NULL && indev->driver->read_cb != NULL) {
-                s_tp_orig_read = indev->driver->read_cb;
+            /* Own soft-fail read_cb: do not call esp_lvgl_port's ESP_ERROR_CHECK path. */
+            s_tp_handle = tp;
+#if LVGL_VERSION_MAJOR >= 9
+            lv_indev_set_read_cb(indev, board_tp_indev_read);
+#else
+            if (indev->driver != NULL) {
                 indev->driver->read_cb = board_tp_indev_read;
             }
+#endif
             ESP_LOGI(TAG, "GT911 touch registered (mirror_x=%d mirror_y=%d swap_xy=%d)",
                      (int)(CONFIG_BOARD_TOUCH_MIRROR_X),
                      (int)(CONFIG_BOARD_TOUCH_MIRROR_Y),
@@ -882,6 +1000,17 @@ void board_display_present_fb(const void *rendered_fb)
         return;
     }
 
+#if LVGL_VERSION_MAJOR >= 9
+    lv_display_t *disp = lv_display_get_default();
+    if (disp == NULL) {
+        return;
+    }
+    void *drawn = (void *)rendered_fb;
+    if (drawn == NULL) {
+        lv_draw_buf_t *db = lv_display_get_buf_active(disp);
+        drawn = (db != NULL) ? db->data : NULL;
+    }
+#else
     lv_disp_t *disp = lv_disp_get_default();
     if (disp == NULL || disp->driver == NULL || disp->driver->draw_buf == NULL) {
         return;
@@ -892,10 +1021,10 @@ void board_display_present_fb(const void *rendered_fb)
     if (drawn == NULL) {
         drawn = db->buf1;
         if (db->buf2 != NULL) {
-            /* After lv_refr_now(), buf_act toggles — completed frame is in the other buffer. */
             drawn = (db->buf_act == db->buf1) ? db->buf2 : db->buf1;
         }
     }
+#endif
     if (drawn == NULL) {
         return;
     }

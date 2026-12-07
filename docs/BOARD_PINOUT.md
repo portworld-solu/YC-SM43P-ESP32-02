@@ -7,24 +7,16 @@ Adapt notes (Zigbee / ALS / IR / CH390 CS·INT swap): [BOARD_YC_S3_02_ADAPT.md](
 
 ## Schematics
 
-YC-S3-02 原理图（本仓）：
-
 | Figure | File |
 |--------|------|
-| ESP32-S3 MCU | [images/mcu_esp32s3_s3_02.png](images/mcu_esp32s3_s3_02.png) |
-| NCA9555 expander | [images/nca9555_expander_s3_02.png](images/nca9555_expander_s3_02.png) |
-| Light / proximity FPC (J6) | [images/light_sensor_fpc.png](images/light_sensor_fpc.png) |
-| ZYZBP008 Zigbee | [images/zigbee_zyzbp008.png](images/zigbee_zyzbp008.png) |
+| ESP32-S3 MCU | [images/mcu_esp32s3_pinout.png](images/mcu_esp32s3_pinout.png) |
+| NCA9555 expander | [images/nca9555_expander.png](images/nca9555_expander.png) |
 | LCD RGB565 connector | [images/lcd_rgb565_connector.png](images/lcd_rgb565_connector.png) |
 | UART / GPIO header | [images/uart_gpio_connector.png](images/uart_gpio_connector.png) |
 
-![MCU YC-S3-02](images/mcu_esp32s3_s3_02.png)
+![MCU](images/mcu_esp32s3_pinout.png)
 
-![NCA9555 YC-S3-02](images/nca9555_expander_s3_02.png)
-
-![Light sensor FPC](images/light_sensor_fpc.png)
-
-![ZYZBP008](images/zigbee_zyzbp008.png)
+![NCA9555](images/nca9555_expander.png)
 
 ![LCD connector](images/lcd_rgb565_connector.png)
 
@@ -100,35 +92,16 @@ YC-S3-02 原理图（本仓）：
 |------|-------|
 | UART | UART0 TX/RX = GPIO43 / GPIO44 |
 | Switch | GT4157 via `GPIO_SW` (P1.2) |
-| Module | **ZYZBP008-GW07** |
-| nRST | NCA9555 P1.4 (`ZY_RST`, 100 Ω) |
-| PA00 | NCA9555 P1.5 (`ZY_PA00`) |
-| RF power | NCA9555 P1.3 (`RF_PWREN_H`) |
 | API | `board_uart_mux.h` / `board_zigbee.h` |
 | Default | RS485 (Zigbee RF off) |
-
-模拟开关（客户操作：[HOWTO_SWITCH_RS485_ZIGBEE.md](./HOWTO_SWITCH_RS485_ZIGBEE.md)）：
-
-![GT4157 UART0 mux](images/uart0_gt4157_mux.png)
-
-| GPIO_SW P1.2 | SW_S | COM 接到 | 功能 |
-|--------------|------|----------|------|
-| 0（默认） | 1 | **NO** `UART_*_NO` | RS485 |
-| 1 | 0 | **NC** `UART_*_NC` | Zigbee |
-
-ZYZBP008 模组：[images/zigbee_zyzbp008.png](images/zigbee_zyzbp008.png)。UART0 与 RS485 **互斥**。
 
 ## ALS / IR proximity
 
 | Item | Value |
 |------|-------|
-| Connector | J6 Light sensor FPC6P |
-| Bus | TP I2C SCL/SDA = **GPIO7 / GPIO15**（与 GT911 / NCA9555 同总线） |
-| INT | J6 pin3 → `Light_INT` → NCA9555 **P1.6** |
-| VCC | MCU_VDD 3.3 V |
+| Bus | TP I2C (GPIO15/7) |
+| INT | NCA9555 P1.6 |
 | API | `board_als.h` (`board_als_read` / `board_als_ir_blink` / …) |
-
-Schematic: [images/light_sensor_fpc.png](images/light_sensor_fpc.png).
 
 ## How to change pins
 

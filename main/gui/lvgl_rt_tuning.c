@@ -67,8 +67,10 @@ void lvgl_rt_fill_port_cfg(lvgl_port_cfg_t *cfg)
     if (cfg->task_max_sleep_ms > 20) {
         cfg->task_max_sleep_ms = 20;
     }
-    cfg->task_stack = 8192;
-    /* Must be INTERNAL: SPIFFS/PNG decode calls esp_flash_read (cache off).
+    /* lv_efc / lv_gif decode runs inside taskLVGL timers — zlib + tile decode
+     * needs far more than the default 8–10 KiB (overflow seen on laugh.efc). */
+    cfg->task_stack = 32768;
+    /* Must be INTERNAL: SPIFFS/flash paths call esp_flash_read (cache off).
      * A PSRAM stack fails esp_task_stack_is_sane_cache_disabled() assert. */
     cfg->task_stack_caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_DEFAULT;
 

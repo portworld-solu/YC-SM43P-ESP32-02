@@ -54,9 +54,15 @@ static bool gui_deliver_job(const gui_job_t *job)
 
     for (int attempt = 0; attempt < GUI_LOCK_RETRY_COUNT; attempt++) {
         if (lvgl_port_lock(GUI_LOCK_TIMEOUT_MS)) {
+#if LVGL_VERSION_MAJOR >= 9
+            lv_result_t res = lv_async_call((lv_async_cb_t)job->cb, job->user_data);
+            lvgl_port_unlock();
+            if (res == LV_RESULT_OK) {
+#else
             lv_res_t res = lv_async_call((lv_async_cb_t)job->cb, job->user_data);
             lvgl_port_unlock();
             if (res == LV_RES_OK) {
+#endif
                 lvgl_rt_notify_lvgl_task();
                 return true;
             }

@@ -25,6 +25,13 @@ void app_coexist_before_ethernet_work(void);
 void app_coexist_before_rs485_burst(void);
 void app_coexist_after_rs485_burst(void);
 
+/**
+ * Zigbee NCP is a separate 2.4GHz radio — Wi-Fi STA scans on ESP32 interfere.
+ * Pause background Wi-Fi scan (and stop in-flight scan) while permit-join is open.
+ */
+void app_coexist_before_zigbee_join(void);
+void app_coexist_after_zigbee_join(void);
+
 #ifdef __cplusplus
 }
 #endif

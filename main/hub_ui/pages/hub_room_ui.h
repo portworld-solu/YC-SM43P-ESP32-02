@@ -9,6 +9,9 @@ extern "C" {
 /** AdaptiveGrid room page (FE HubRoomPage parity). */
 void hub_build_room_page(lv_obj_t *parent);
 
+/** Unit-based subpage count (type-fixed tiles; HALF=1, TALL=2, page budget=6). */
+int hub_room_subpage_count(int room);
+
 /** Room widget editor (FE HubRoomEditPage). */
 void hub_build_room_edit(lv_obj_t *parent);
 

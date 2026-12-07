@@ -271,9 +271,12 @@ lv_obj_t *hub_ico_add(lv_obj_t *parent, hub_ico_t ico, lv_color_t color, lv_coor
         return wrap;
     }
 
-    /* SPIFFS-only: no LV_SYMBOL / built-in glyph fallback — keep empty wrap. */
+    /* PNG missing — Montserrat symbol so quickbar / chrome still show a glyph. */
     lv_obj_del(img);
-    (void)color;
+    lv_obj_t *sym = lv_label_create(wrap);
+    lv_label_set_text(sym, hub_ico_sym(ico));
+    hub_style_label(sym, color, hub_font_symbol());
+    lv_obj_center(sym);
     return wrap;
 }
 

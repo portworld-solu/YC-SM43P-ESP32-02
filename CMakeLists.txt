@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.19)
 
-# YC-S3-02 neutral Hub SDK — open source + Zigbee / ALS-IR / CH390 CS·INT swap.
+# YC-S3-02 Zigbee Gateway Hub SDK — product fork of customer_sdk_yc_s3_02.
 set(SDKCONFIG_DEFAULTS
     "${CMAKE_CURRENT_LIST_DIR}/config/sdkconfig.common.defaults"
     "${CMAKE_CURRENT_LIST_DIR}/config/sdkconfig.lvgl.defaults"
@@ -31,7 +31,7 @@ endif()
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 add_compile_options(-Wno-format)
-project(lvgl_customer_sdk_yc_s3_02)
+project(lvgl_customer_sdk_yc_s3_02_zb_gw)
 
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
     "${CMAKE_CURRENT_LIST_DIR}/main/app_ui_theme_select.h")

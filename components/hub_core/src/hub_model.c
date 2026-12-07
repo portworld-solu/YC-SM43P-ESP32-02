@@ -1,9 +1,15 @@
 #include "hub_model.h"
 
+#include "sdkconfig.h"
+
 #include <stdio.h>
 #include <string.h>
 
 #include "nvs.h"
+
+#ifndef CONFIG_APP_ENABLE_ZIGBEE_GW
+#define CONFIG_APP_ENABLE_ZIGBEE_GW 0
+#endif
 
 static hub_model_t s_m;
 static bool s_inited;
@@ -12,18 +18,25 @@ static const char *s_room_names_zh[HUB_ROOM_COUNT] = { "客厅", "主卧", "厨�
 static const char *s_room_names_en[HUB_ROOM_COUNT] = { "Living", "Bedroom", "Kitchen", "Study" };
 
 static const char *s_wtype_labels_zh[HUB_W_TYPE_COUNT] = {
-    "开关灯", "调光", "窗帘", "卷帘", "空调", "地暖", "风扇", "插座",
+    "开关灯", "调光", "窗帘", "卷帘", "空调", "地暖", "风扇", "插座", "彩灯",
+    "门窗", "人体存在", "温湿度",
 };
 static const char *s_wtype_labels_en[HUB_W_TYPE_COUNT] = {
-    "Light", "Dimmer", "Curtain", "Shutter", "AC", "Heat", "Fan", "Plug",
+    "Light", "Dimmer", "Curtain", "Shutter", "AC", "Heat", "Fan", "Plug", "RGB",
+    "Contact", "Presence", "Climate",
 };
 
 static const char *s_wtype_defaults_zh[HUB_W_TYPE_COUNT] = {
-    "主灯", "灯带", "窗帘", "卷帘", "空调", "地暖", "风扇", "插座",
+    "主灯", "灯带", "窗帘", "卷帘", "空调", "地暖", "风扇", "插座", "彩灯",
+    "门窗", "人体存在", "温湿度",
 };
 static const char *s_wtype_defaults_en[HUB_W_TYPE_COUNT] = {
-    "Ceiling", "Strip", "Curtain", "Shutter", "AC", "Floor", "Fan", "Socket",
+    "Ceiling", "Strip", "Curtain", "Shutter", "AC", "Floor", "Fan", "Socket", "RGB",
+    "Door", "Presence", "Temp/RH",
 };
+
+/* Defined later; used by room_has_devices. */
+int hub_model_enabled_widget_count(int room_idx);
 
 static void add_w(int room, hub_wtype_t type, const char *name_zh, const char *name_en, bool on, int level)
 {
@@ -126,6 +139,9 @@ void hub_model_init(void)
     s_m.rooms[0].pump_ok = true;
     s_m.rooms[0].valve_ok = true;
 
+#if CONFIG_APP_ENABLE_ZIGBEE_GW
+    /* Zigbee product: widgets come from app_zigbee_map_rebuild_model (bound devices only). */
+#else
     /* living — 8 widgets (matches FE) */
     add_w(0, HUB_W_ONOFF, "主灯", "Ceiling", true, 0);
     add_w(0, HUB_W_DIMMER, "灯带", "Strip", true, 55);
@@ -156,10 +172,11 @@ void hub_model_init(void)
     add_w(3, HUB_W_CLIM, "空调", "AC", true, 25);
     add_w(3, HUB_W_CURTAIN, "窗帘", "Curtain", true, 60);
     add_w(3, HUB_W_PLUG, "桌插", "Desk", true, 0);
+#endif
 
     s_m.protos[0] = (hub_proto_t){ .id = "mqtt", .name = "MQTT", .ok = true, .health = 98 };
-    s_m.protos[1] = (hub_proto_t){ .id = "modbus", .name = "Modbus", .ok = true, .health = 86 };
-    s_m.protos[2] = (hub_proto_t){ .id = "rs485", .name = "RS485", .ok = false, .health = 12 };
+    s_m.protos[1] = (hub_proto_t){ .id = "zcl", .name = "ZCL", .ok = true, .health = 86 };
+    s_m.protos[2] = (hub_proto_t){ .id = "zigbee", .name = "Zigbee", .ok = false, .health = 12 };
     s_m.protos[3] = (hub_proto_t){ .id = "wifi", .name = "Wi-Fi", .ok = true, .health = 92 };
 
     s_m.settings.night_mode = false;
@@ -297,13 +314,47 @@ const char *hub_model_scene_sub(const char *scene_id)
     return "";
 }
 
+bool hub_model_room_has_devices(int idx)
+{
+    return hub_model_enabled_widget_count(idx) > 0;
+}
+
+int hub_model_first_room_with_devices(void)
+{
+    for (int i = 0; i < HUB_ROOM_COUNT; i++) {
+        if (hub_model_room_has_devices(i)) {
+            return i;
+        }
+    }
+    return -1;
+}
+
+int hub_model_visible_rooms(int out[HUB_ROOM_COUNT])
+{
+    int n = 0;
+    for (int i = 0; i < HUB_ROOM_COUNT; i++) {
+        if (hub_model_room_has_devices(i)) {
+            if (out) {
+                out[n] = i;
+            }
+            n++;
+        }
+    }
+    return n;
+}
+
 bool hub_model_room_active(int idx)
 {
     if (idx < 0 || idx >= HUB_ROOM_COUNT) {
         return false;
     }
+#if CONFIG_APP_ENABLE_ZIGBEE_GW
+    /* Product: "active" means room has configured devices (on/off is per-widget). */
+    return hub_model_room_has_devices(idx);
+#else
     const hub_room_dev_t *d = &s_m.rooms[idx];
     return d->ceiling || d->strip > 0 || d->ac_on || d->heat_on || d->fan_on || d->plug_on;
+#endif
 }
 
 void hub_model_set_room(int idx)
@@ -352,7 +403,7 @@ void hub_model_apply_scene(const char *scene_id)
                 if (w->type == HUB_W_ONOFF || w->type == HUB_W_PLUG) {
                     w->on = true;
                 }
-                if (w->type == HUB_W_DIMMER) {
+                if (w->type == HUB_W_DIMMER || w->type == HUB_W_RGB) {
                     w->on = true;
                     w->level = (r == 0) ? 60 : 40;
                 }
@@ -367,7 +418,7 @@ void hub_model_apply_scene(const char *scene_id)
                     w->type == HUB_W_CLIM || w->type == HUB_W_THERMO) {
                     w->on = false;
                 }
-                if (w->type == HUB_W_DIMMER) {
+                if (w->type == HUB_W_DIMMER || w->type == HUB_W_RGB) {
                     w->on = false;
                     w->level = 0;
                 }
@@ -376,7 +427,7 @@ void hub_model_apply_scene(const char *scene_id)
                     if (w->type == HUB_W_ONOFF) {
                         w->on = false;
                     }
-                    if (w->type == HUB_W_DIMMER) {
+                    if (w->type == HUB_W_DIMMER || w->type == HUB_W_RGB) {
                         w->on = true;
                         w->level = 20;
                     }
@@ -392,7 +443,7 @@ void hub_model_apply_scene(const char *scene_id)
                 if (w->type == HUB_W_ONOFF || w->type == HUB_W_CLIM) {
                     w->on = false;
                 }
-                if (w->type == HUB_W_DIMMER) {
+                if (w->type == HUB_W_DIMMER || w->type == HUB_W_RGB) {
                     w->on = (r == 1);
                     w->level = (r == 1) ? 8 : 0;
                 }
@@ -400,7 +451,7 @@ void hub_model_apply_scene(const char *scene_id)
                     w->on = true;
                 }
             } else if (strcmp(scene_id, "eco") == 0) {
-                if (w->type == HUB_W_DIMMER && w->level > 30) {
+                if ((w->type == HUB_W_DIMMER || w->type == HUB_W_RGB) && w->level > 30) {
                     w->level = 30;
                 }
                 if (w->type == HUB_W_CLIM) {
@@ -570,13 +621,16 @@ void hub_model_toggle_widget(int room_idx, int slot)
     if (!w || !w->enabled) {
         return;
     }
-    if (w->type == HUB_W_DIMMER) {
+    if (w->type == HUB_W_DIMMER || w->type == HUB_W_RGB) {
         if (w->on && w->level > 0) {
             w->on = false;
         } else {
             w->on = true;
             if (w->level <= 0) {
                 w->level = 55;
+            }
+            if (w->type == HUB_W_RGB && w->sat <= 0) {
+                w->sat = 100;
             }
         }
     } else if (w->type == HUB_W_CURTAIN || w->type == HUB_W_SHUTTER) {
@@ -602,7 +656,8 @@ void hub_model_step_widget(int room_idx, int slot, int delta)
         if (w->level > 30) {
             w->level = 30;
         }
-    } else if (w->type == HUB_W_DIMMER || w->type == HUB_W_CURTAIN || w->type == HUB_W_SHUTTER) {
+    } else if (w->type == HUB_W_DIMMER || w->type == HUB_W_RGB || w->type == HUB_W_CURTAIN ||
+               w->type == HUB_W_SHUTTER) {
         w->on = true;
         w->level += delta;
         if (w->level < 0) {
@@ -611,7 +666,7 @@ void hub_model_step_widget(int room_idx, int slot, int delta)
         if (w->level > 100) {
             w->level = 100;
         }
-        if (w->type == HUB_W_DIMMER && w->level == 0) {
+        if ((w->type == HUB_W_DIMMER || w->type == HUB_W_RGB) && w->level == 0) {
             w->on = false;
         }
     }
@@ -631,8 +686,37 @@ void hub_model_set_widget_level(int room_idx, int slot, int level)
         level = 100;
     }
     w->level = level;
-    if (w->type == HUB_W_DIMMER) {
+    if (w->type == HUB_W_DIMMER || w->type == HUB_W_RGB) {
         w->on = level > 0;
+    }
+    hub_model_sync_legacy();
+}
+
+void hub_model_set_widget_color(int room_idx, int slot, int hue, int sat)
+{
+    hub_widget_t *w = hub_model_widget_by_slot(room_idx, slot);
+    if (!w) {
+        return;
+    }
+    if (hue < 0) {
+        hue = 0;
+    }
+    if (hue > 360) {
+        hue = 360;
+    }
+    if (sat < 0) {
+        sat = 0;
+    }
+    if (sat > 100) {
+        sat = 100;
+    }
+    w->hue = hue;
+    w->sat = sat;
+    if (w->type == HUB_W_RGB) {
+        w->on = true;
+        if (w->level <= 0) {
+            w->level = 80;
+        }
     }
     hub_model_sync_legacy();
 }
@@ -649,24 +733,37 @@ void hub_model_set_widget_enabled(int room_idx, int slot, bool enabled)
 
 bool hub_model_add_widget(int room_idx, hub_wtype_t type)
 {
+    return hub_model_add_widget_named(room_idx, type, NULL, NULL) >= 0;
+}
+
+int hub_model_add_widget_named(int room_idx, hub_wtype_t type, const char *name_zh,
+                               const char *name_en)
+{
     if (type >= HUB_W_TYPE_COUNT || room_idx < 0 || room_idx >= HUB_ROOM_COUNT) {
-        return false;
+        return -1;
     }
     if (s_m.widget_count[room_idx] >= HUB_WIDGET_MAX) {
-        return false;
+        return -1;
     }
     int def_level = 50;
-    bool on = true;
+    bool on = false;
     if (type == HUB_W_CLIM || type == HUB_W_THERMO) {
         def_level = 24;
     }
-    if (type == HUB_W_FAN) {
-        on = false;
-    }
-    add_w(room_idx, type, s_wtype_defaults_zh[type], s_wtype_defaults_en[type], on, def_level);
+    int slot = s_m.widget_count[room_idx];
+    add_w(room_idx, type, name_zh ? name_zh : s_wtype_defaults_zh[type],
+          name_en ? name_en : s_wtype_defaults_en[type], on, def_level);
     hub_model_sync_legacy();
-    hub_model_toast(s_m.settings.lang_zh ? "已添加控件" : "Widget added");
-    return true;
+    return slot;
+}
+
+void hub_model_clear_all_widgets(void)
+{
+    for (int r = 0; r < HUB_ROOM_COUNT; r++) {
+        memset(s_m.widgets[r], 0, sizeof(s_m.widgets[r]));
+        s_m.widget_count[r] = 0;
+    }
+    hub_model_sync_legacy();
 }
 
 void hub_model_remove_widget(int room_idx, int slot)

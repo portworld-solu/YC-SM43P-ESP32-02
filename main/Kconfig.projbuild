@@ -292,12 +292,12 @@ menu "Secondary-dev peripherals (open APIs)"
 
     config APP_ENABLE_RS485
         bool "Build RS485 / Modbus RTU open APIs (app_rs485 / app_modbus_rtu)"
-        default y
+        default n
         help
             Ports half-duplex RS485 helpers from the hardware testbench into the
             product open layer. Default UART0 GPIO43/44 + expander GPIO_OUT as DE.
-            If the console still uses UART0, switch console to USB Serial/JTAG
-            before calling app_rs485_init(), or pass a custom app_rs485_config_t.
+            YC-S3-02 product path uses Zigbee on UART0 (mutually exclusive); keep
+            this off unless doing RS485 bench work.
 
     config APP_RS485_AUTO_INIT
         bool "Call app_rs485_init(NULL) during app_main"
@@ -318,6 +318,30 @@ menu "Secondary-dev peripherals (open APIs)"
             - Disable background Modbus poll (only show intentional writes)
             Pair with console = USB Serial/JTAG so UART0 (GPIO43/44) is
             exclusive for RS485 and is not polluted by console traffic.
+
+    config APP_ENABLE_ZIGBEE_GW
+        bool "Zigbee gateway command adapter (bus bridge backend)"
+        depends on APP_ENABLE_ZIGBEE
+        default y
+        help
+            Replace Modbus/RS485 transport with Zigbee command adapter:
+            hub_model → app_bus_bridge → app_zigbee_map → app_zigbee_gw (ZYZBP008).
+            Claims UART0 for Zigbee permanently at boot.
+
+    config APP_ZIGBEE_UART_BAUD
+        int "Zigbee UART baud (preferred)"
+        depends on APP_ENABLE_ZIGBEE_GW
+        default 115200
+        help
+            Preferred baud for ZYZBP008. Start-up also tries common rates if AT fails.
+
+    config APP_ZIGBEE_MAP_PERSIST_NVS
+        bool "Persist Zigbee map to NVS (overrides compile seed)"
+        depends on APP_ENABLE_ZIGBEE_GW
+        default y
+        help
+            When disabled, every boot loads app_zigbee_map_config.h seed.
+            Enable so runtime bind_device survives reboot.
 
 endmenu
 
@@ -382,8 +406,8 @@ endmenu
 menu "AHT20 indoor sensor (TP_SCL / TP_SDA bus)"
 
     config AHT20_ENABLE
-        bool "Use AHT20 for indoor temperature / humidity (TP I2C bus)"
-        default y
+        bool "Use AHT20 for indoor temperature (off: no T/RH HW on YC-S3-02)"
+        default n
 
     config AHT20_I2C_ADDR
         hex "AHT20 7-bit I2C address"

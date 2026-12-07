@@ -5,7 +5,9 @@
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_system.h"
+#include "esp_wifi.h"
 #include "sdkconfig.h"
+#include "wifi_management.h"
 
 #if defined(CONFIG_APP_FEATURE_BLE) && CONFIG_APP_FEATURE_BLE
 #include "bt_management.h"
@@ -16,6 +18,8 @@
 #endif
 
 static const char *TAG = "app_coex";
+static bool s_wifi_scan_paused_for_zb;
+static bool s_wifi_radio_stopped_for_zb;
 
 #define COEXIST_ETH_MIN_DMA_FREE    1536u
 #define COEXIST_ETH_MIN_DMA_LARGEST 1280u
@@ -76,4 +80,40 @@ void app_coexist_before_rs485_burst(void)
 void app_coexist_after_rs485_burst(void)
 {
     board_ethernet_ch390_set_traffic_paused(false);
+}
+
+void app_coexist_before_zigbee_join(void)
+{
+    if (s_wifi_scan_paused_for_zb) {
+        return;
+    }
+    s_wifi_scan_paused_for_zb = true;
+    /*
+     * Pause background scan only — do NOT esp_wifi_stop().
+     * Full radio stop/start mid-join caused heavy system churn while ASH/EZSP was
+     * live; join window then saw UART timeouts. Scan traffic is the main 2.4GHz
+     * interferer; STA can stay associated without constant probing.
+     */
+    wifi_management_set_background_scan(false);
+    (void)esp_wifi_scan_stop();
+    s_wifi_radio_stopped_for_zb = false;
+    ESP_LOGI(TAG, "Wi-Fi background scan paused for Zigbee permit-join");
+#if CONFIG_ESP_COEX_SW_COEXIST_ENABLE
+    (void)esp_coex_preference_set(ESP_COEX_PREFER_BALANCE);
+#endif
+}
+
+void app_coexist_after_zigbee_join(void)
+{
+    if (!s_wifi_scan_paused_for_zb) {
+        return;
+    }
+    s_wifi_scan_paused_for_zb = false;
+    if (s_wifi_radio_stopped_for_zb) {
+        s_wifi_radio_stopped_for_zb = false;
+        esp_err_t err = esp_wifi_start();
+        ESP_LOGI(TAG, "Wi-Fi radio restarted after Zigbee join (%s)", esp_err_to_name(err));
+    }
+    wifi_management_set_background_scan(true);
+    ESP_LOGI(TAG, "Wi-Fi background scan resumed after Zigbee join window");
 }

@@ -20,11 +20,14 @@
 
 static bool s_inited;
 static bool s_have_raw;
-static bool s_ui_published; /* soft-refresh already revealed live T/RH */
 static float s_raw_c;
 static int s_raw_rh;
 static float s_temp_off_c;
 static int s_rh_off;
+static bool s_zb_t_ok;
+static bool s_zb_rh_ok;
+static int s_zb_t_c;
+static int s_zb_rh;
 
 static float clampf(float v, float lo, float hi)
 {
@@ -89,13 +92,34 @@ bool hub_climate_have_raw(void)
     return s_have_raw;
 }
 
+static bool model_has_env_widget(void)
+{
+    hub_model_t *m = hub_model();
+    if (!m) {
+        return false;
+    }
+    for (int r = 0; r < HUB_ROOM_COUNT; r++) {
+        for (int i = 0; i < m->widget_count[r]; i++) {
+            hub_widget_t *w = &m->widgets[r][i];
+            if (w->enabled && w->type == HUB_W_ENV) {
+                return true;
+            }
+        }
+    }
+    return false;
+}
+
 bool hub_climate_ui_available(void)
 {
-    /* Live sample wins — do not also require bg cache (can race first paint). */
-    if (s_have_raw) {
+    hub_climate_offset_init();
+    /* AHT20 sample, Zigbee ENV report, or a bound room ENV widget (awaiting first report). */
+    if (s_have_raw || s_zb_t_ok || s_zb_rh_ok) {
         return true;
     }
-    return ui_bg_task_indoor_ready() && s_have_raw;
+    if (ui_bg_task_indoor_ready()) {
+        return true;
+    }
+    return model_has_env_widget();
 }
 
 float hub_climate_raw_temp_c(void)
@@ -113,6 +137,40 @@ void hub_climate_note_raw(float temp_c, int rh_pct)
     s_raw_c = temp_c;
     s_raw_rh = clampi(rh_pct, 0, 100);
     s_have_raw = true;
+}
+
+void hub_climate_note_zigbee_temp_c(int temp_c)
+{
+    hub_climate_offset_init();
+    if (temp_c < -40) {
+        temp_c = -40;
+    }
+    if (temp_c > 80) {
+        temp_c = 80;
+    }
+    s_zb_t_c = temp_c;
+    s_zb_t_ok = true;
+    int rh = s_zb_rh_ok ? s_zb_rh : (s_have_raw ? s_raw_rh : 50);
+    hub_climate_note_raw((float)temp_c, rh);
+    /* Model only — caller posts LVGL refresh (not safe from bus/RX task). */
+    hub_climate_apply_to_model(false);
+}
+
+void hub_climate_note_zigbee_rh(int rh_pct)
+{
+    hub_climate_offset_init();
+    rh_pct = clampi(rh_pct, 0, 100);
+    s_zb_rh = rh_pct;
+    s_zb_rh_ok = true;
+    float t = s_zb_t_ok ? (float)s_zb_t_c : (s_have_raw ? s_raw_c : 25.0f);
+    hub_climate_note_raw(t, rh_pct);
+    hub_climate_apply_to_model(false);
+}
+
+bool hub_climate_zigbee_sample_ok(void)
+{
+    hub_climate_offset_init();
+    return s_zb_t_ok || s_zb_rh_ok;
 }
 
 float hub_climate_temp_offset_c(void)
@@ -198,14 +256,10 @@ void hub_climate_apply_to_model(bool refresh_ui)
     const int t10 = (int)(t * 10.0f + (t >= 0.0f ? 0.5f : -0.5f));
     const int old_t10 = (int)(m->indoor_c * 10.0f + (m->indoor_c >= 0.0f ? 0.5f : -0.5f));
     const bool changed = (t10 != old_t10) || (m->rh != rh);
-    /* First live sample often matches model defaults (24.5°C / 48%) — still must
-     * soft-refresh so home/standby leave the "--" placeholders. */
-    const bool reveal = !s_ui_published;
     m->indoor_c = t;
     m->rh = rh;
-    if (refresh_ui && (changed || reveal)) {
+    if (changed && refresh_ui) {
         /* Soft: skip full rebuild on edit routes (avoids tear). */
         hub_ui_notify_soft();
-        s_ui_published = true;
     }
 }

@@ -12,8 +12,16 @@
 #include "hub_climate_offset.h"
 #include "ui_bg_task.h"
 #include "wifi_management.h"
+#include "wifi_ha_mqtt_client.h"
+#include "app_features.h"
+#include "app_zigbee_gw.h"
 
 #include "sdkconfig.h"
+
+#if defined(CONFIG_APP_ENABLE_RS485) && CONFIG_APP_ENABLE_RS485
+#include "app_rs485.h"
+#include "nvs.h"
+#endif
 
 #ifndef CONFIG_HUB_UI_ENGINEER_EDIT
 #define CONFIG_HUB_UI_ENGINEER_EDIT 0
@@ -94,6 +102,57 @@ static void settings_wifi_cb(lv_event_t *e)
     hub_wifi_sync_model();
     hub_ui_refresh();
 }
+
+#if APP_FEATURE_HA_MQTT
+static void settings_mqtt_cb(lv_event_t *e)
+{
+    (void)e;
+    bool next = !wifi_ha_mqtt_client_user_enabled();
+    wifi_ha_mqtt_client_set_user_enabled(next);
+    hub_model_toast(next ? hub_tr("MQTT 已开启", "MQTT on") : hub_tr("MQTT 已关闭", "MQTT off"));
+    hub_wifi_sync_model();
+    hub_ui_refresh();
+}
+#endif
+
+#if defined(CONFIG_APP_ENABLE_RS485) && CONFIG_APP_ENABLE_RS485
+static bool rs485_user_enabled(void)
+{
+    nvs_handle_t h;
+    uint8_t v = 1;
+    if (nvs_open("hub_svc", NVS_READONLY, &h) == ESP_OK) {
+        (void)nvs_get_u8(h, "rs485", &v);
+        nvs_close(h);
+    }
+    return v != 0;
+}
+
+static void rs485_set_user_enabled(bool en)
+{
+    nvs_handle_t h;
+    if (nvs_open("hub_svc", NVS_READWRITE, &h) == ESP_OK) {
+        (void)nvs_set_u8(h, "rs485", en ? 1 : 0);
+        (void)nvs_commit(h);
+        nvs_close(h);
+    }
+    if (en) {
+        if (!app_rs485_is_ready()) {
+            (void)app_rs485_init(NULL);
+        }
+    } else if (app_rs485_is_ready()) {
+        (void)app_rs485_deinit();
+    }
+}
+
+static void settings_rs485_cb(lv_event_t *e)
+{
+    (void)e;
+    bool next = !rs485_user_enabled();
+    rs485_set_user_enabled(next);
+    hub_model_toast(next ? hub_tr("RS485 已开启", "RS485 on") : hub_tr("RS485 已关闭", "RS485 off"));
+    hub_ui_refresh();
+}
+#endif
 
 static void sched_toggle_cb(lv_event_t *e)
 {
@@ -549,6 +608,8 @@ static void hub_build_climate_offset_block(lv_obj_t *body)
     hub_climate_offset_init();
 
     const bool ready = hub_climate_ui_available();
+    const bool have_sample = hub_climate_have_raw();
+    const bool zb_src = hub_climate_zigbee_sample_ok();
     float off_t = hub_climate_temp_offset_c();
     int off_rh = hub_climate_rh_offset();
 
@@ -564,17 +625,33 @@ static void hub_build_climate_offset_block(lv_obj_t *body)
         lv_obj_set_style_border_color(hint, p->line, 0);
         lv_obj_set_style_pad_all(hint, 12, 0);
         lv_obj_t *hl = lv_label_create(hint);
-        lv_label_set_text(hl, hub_tr("未检测到温湿度模块 · 无数据可校准",
-                                     "No T/H sensor · nothing to calibrate"));
+        lv_label_set_text(hl, hub_tr("未检测到温湿度模块 · 请先入网并分配到房间",
+                                     "No T/H sensor · join Zigbee ENV and assign a room"));
         hub_style_label(hl, p->t3, hub_font());
         lv_obj_align(hl, LV_ALIGN_LEFT_MID, 4, 0);
         return;
     }
 
-    float raw_t = hub_climate_raw_temp_c();
-    int raw_rh = hub_climate_raw_rh();
-    float out_t = hub_climate_display_temp_c();
-    int out_rh = hub_climate_display_rh();
+    {
+        char src[72];
+        if (zb_src) {
+            snprintf(src, sizeof(src), "%s",
+                     hub_tr("数据源：Zigbee 温湿度子设备", "Source: Zigbee climate device"));
+        } else if (have_sample) {
+            snprintf(src, sizeof(src), "%s",
+                     hub_tr("数据源：板载 / 本地采样", "Source: onboard / local sample"));
+        } else {
+            snprintf(src, sizeof(src), "%s",
+                     hub_tr("已绑定 ENV · 等待首次上报后显示读数",
+                            "ENV bound · waiting for first report"));
+        }
+        lbl(body, src, p->t3, hub_font());
+    }
+
+    float raw_t = have_sample ? hub_climate_raw_temp_c() : 0.0f;
+    int raw_rh = have_sample ? hub_climate_raw_rh() : 0;
+    float out_t = have_sample ? hub_climate_display_temp_c() : 0.0f;
+    int out_rh = have_sample ? hub_climate_display_rh() : 0;
 
     /* —— Temperature —— */
     {
@@ -599,9 +676,14 @@ static void hub_build_climate_offset_block(lv_obj_t *body)
         lv_obj_align(title, LV_ALIGN_TOP_LEFT, 40, 4);
 
         char line[80];
-        snprintf(line, sizeof(line),
-                 hub_tr("当前 %.1f%s  →  显示 %.1f%s", "Now %.1f%s  →  Show %.1f%s"),
-                 (double)raw_t, HUB_UNIT_C, (double)out_t, HUB_UNIT_C);
+        if (have_sample) {
+            snprintf(line, sizeof(line),
+                     hub_tr("当前 %.1f%s  →  显示 %.1f%s", "Now %.1f%s  →  Show %.1f%s"),
+                     (double)raw_t, HUB_UNIT_C, (double)out_t, HUB_UNIT_C);
+        } else {
+            snprintf(line, sizeof(line),
+                     hub_tr("等待读数 · 可先调补偿", "Waiting for sample · offset editable"));
+        }
         lv_obj_t *sub = lv_label_create(card);
         lv_label_set_text(sub, line);
         hub_style_label(sub, p->t3, hub_font());
@@ -649,9 +731,14 @@ static void hub_build_climate_offset_block(lv_obj_t *body)
         lv_obj_align(title, LV_ALIGN_TOP_LEFT, 40, 4);
 
         char line[80];
-        snprintf(line, sizeof(line),
-                 hub_tr("当前 %d%s  →  显示 %d%s", "Now %d%s  →  Show %d%s"),
-                 raw_rh, HUB_UNIT_RH_FULL, out_rh, HUB_UNIT_RH_FULL);
+        if (have_sample) {
+            snprintf(line, sizeof(line),
+                     hub_tr("当前 %d%s  →  显示 %d%s", "Now %d%s  →  Show %d%s"),
+                     raw_rh, HUB_UNIT_RH_FULL, out_rh, HUB_UNIT_RH_FULL);
+        } else {
+            snprintf(line, sizeof(line),
+                     hub_tr("等待读数 · 可先调补偿", "Waiting for sample · offset editable"));
+        }
         lv_obj_t *sub = lv_label_create(card);
         lv_label_set_text(sub, line);
         hub_style_label(sub, p->t3, hub_font());
@@ -766,7 +853,6 @@ void hub_build_settings(lv_obj_t *parent)
     lv_obj_t *shell = hub_shell_create(parent, hub_tr("设置", "Settings"), true);
     lv_obj_t *body = hub_shell_body(shell);
 
-    /* —— Display (Hub shell style) —— */
     lbl(body, hub_tr("显示", "Display"), p->t3, hub_font());
     hub_build_brightness_block(body);
 
@@ -818,7 +904,7 @@ void hub_build_settings(lv_obj_t *parent)
         lv_obj_center(pl);
     }
 
-    /* —— Preferences —— */
+    /* —— Preferences (Hub IA) —— */
     lbl(body, hub_tr("偏好", "Preferences"), p->t3, hub_font());
 
     {
@@ -840,15 +926,7 @@ void hub_build_settings(lv_obj_t *parent)
         lv_obj_align(lv_obj_get_child(row, -1), LV_ALIGN_RIGHT_MID, -4, 0);
     }
 
-    {
-        const char *cal_sub = hub_climate_ui_available()
-                                  ? hub_tr("温度 / 湿度补偿", "Temp / RH offset")
-                                  : hub_tr("无模块 · 可查看说明", "No module · info");
-        mk_nav_row(body, HUB_ICO_DROP, hub_tr("传感校准", "Sensor calibration"), cal_sub,
-                   HUB_ROUTE_SENSOR_CAL);
-    }
-
-    /* —— Services —— */
+    /* —— Services (ZB gateway specific) —— */
     lbl(body, hub_tr("功能开关", "Services"), p->t3, hub_font());
     {
         bool wifi_on = wifi_management_is_started();
@@ -860,9 +938,55 @@ void hub_build_settings(lv_obj_t *parent)
         mk_switch(row, wifi_on, settings_wifi_cb, NULL);
         lv_obj_align(lv_obj_get_child(row, -1), LV_ALIGN_RIGHT_MID, -4, 0);
     }
-
-    /* —— Connectivity —— */
-    lbl(body, hub_tr("连接", "Connectivity"), p->t3, hub_font());
+#if APP_FEATURE_HA_MQTT
+    {
+        bool want = wifi_ha_mqtt_client_user_enabled();
+        bool live = wifi_ha_mqtt_client_is_started();
+        char sub[48];
+        if (!want) {
+            snprintf(sub, sizeof(sub), "%s", hub_tr("已关闭", "Off"));
+        } else if (live) {
+            snprintf(sub, sizeof(sub), "%s", hub_tr("已开启 · 已连接", "On · connected"));
+        } else {
+            snprintf(sub, sizeof(sub), "%s", hub_tr("已开启 · 等待网络", "On · waiting for net"));
+        }
+        lv_obj_t *row = mk_setting_row(body, HUB_ICO_MQTT, "MQTT (HA)", sub);
+        mk_switch(row, want, settings_mqtt_cb, NULL);
+        lv_obj_align(lv_obj_get_child(row, -1), LV_ALIGN_RIGHT_MID, -4, 0);
+    }
+#endif
+#if defined(CONFIG_APP_ENABLE_RS485) && CONFIG_APP_ENABLE_RS485
+    {
+        bool want = rs485_user_enabled();
+        bool live = app_rs485_is_ready() && !app_rs485_is_suspended();
+        char sub[48];
+        if (!want) {
+            snprintf(sub, sizeof(sub), "%s", hub_tr("已关闭", "Off"));
+        } else if (live) {
+            snprintf(sub, sizeof(sub), "%s", hub_tr("已开启", "On"));
+        } else if (app_rs485_is_suspended()) {
+            snprintf(sub, sizeof(sub), "%s", hub_tr("已开启 · UART 被 Zigbee 占用", "On · UART held by Zigbee"));
+        } else {
+            snprintf(sub, sizeof(sub), "%s", hub_tr("已开启 · 未就绪", "On · not ready"));
+        }
+        lv_obj_t *row = mk_setting_row(body, HUB_ICO_RS485, "RS485", sub);
+        mk_switch(row, want, settings_rs485_cb, NULL);
+        lv_obj_align(lv_obj_get_child(row, -1), LV_ALIGN_RIGHT_MID, -4, 0);
+    }
+#endif
+    {
+        bool zb = app_zigbee_gw_is_ready();
+        bool link = app_zigbee_gw_link_ok();
+        char sub[48];
+        if (!zb) {
+            snprintf(sub, sizeof(sub), "%s", hub_tr("未启动", "Not started"));
+        } else if (link) {
+            snprintf(sub, sizeof(sub), "%s", hub_tr("运行中 · 链路正常", "Running · link OK"));
+        } else {
+            snprintf(sub, sizeof(sub), "%s", hub_tr("运行中 · 链路异常", "Running · link weak"));
+        }
+        mk_setting_row(body, HUB_ICO_BUS, "Zigbee", sub);
+    }
 
     {
         const char *net = wifi_management_is_started()
@@ -873,13 +997,14 @@ void hub_build_settings(lv_obj_t *parent)
     }
 
     {
-        char sub[40];
-        snprintf(sub, sizeof(sub), zh ? "%d/%d 正常" : "%d/%d OK", hub_model_ok_count(), HUB_PROTO_COUNT);
-        mk_nav_row(body, HUB_ICO_BUS, hub_tr("总线与点表", "Bus & points"), sub, HUB_ROUTE_GATEWAY);
+        const char *cal_sub = hub_climate_ui_available()
+                                  ? (hub_climate_zigbee_sample_ok()
+                                         ? hub_tr("Zigbee 温湿度 · 补偿可调", "Zigbee T/RH · offset")
+                                         : hub_tr("温度 / 湿度补偿", "Temp / RH offset"))
+                                  : hub_tr("绑定 ENV 后可校准", "Bind ENV to calibrate");
+        mk_nav_row(body, HUB_ICO_DROP, hub_tr("传感校准", "Sensor calibration"), cal_sub,
+                   HUB_ROUTE_SENSOR_CAL);
     }
-
-    /* —— Home —— */
-    lbl(body, hub_tr("家居", "Home"), p->t3, hub_font());
 
     {
         char sub[40];
@@ -895,13 +1020,19 @@ void hub_build_settings(lv_obj_t *parent)
                hub_tr("显隐 · 点表改代码", "Show/hide · map in code"), HUB_ROUTE_ROOM_EDIT);
 #endif
 
+    {
+        char sub[40];
+        snprintf(sub, sizeof(sub), zh ? "%d/%d 正常" : "%d/%d OK", hub_model_ok_count(), HUB_PROTO_COUNT);
+        mk_nav_row(body, HUB_ICO_BUS, hub_tr("Zigbee 组网", "Zigbee join"), sub, HUB_ROUTE_GATEWAY);
+    }
+
     mk_nav_row(body, HUB_ICO_SHIELD, hub_tr("安防", "Security"),
                m->armed ? hub_tr("已布防", "Armed") : hub_tr("已撤防", "Disarmed"),
                HUB_ROUTE_SECURITY);
 
     {
         char foot[56];
-        snprintf(foot, sizeof(foot), "Hub UI Kit · %s · V1.0", p->name ? p->name : "hub");
+        snprintf(foot, sizeof(foot), "Hub UI · %s · Zigbee GW", p->name ? p->name : "hub");
         lbl(body, foot, p->t4, hub_font());
     }
 }
@@ -910,6 +1041,7 @@ void hub_build_sensor_cal(lv_obj_t *parent)
 {
     lv_obj_t *shell = hub_shell_create(parent, hub_tr("传感校准", "Sensor calibration"), true);
     lv_obj_t *body = hub_shell_body(shell);
+    /* Board AHT20 and/or Zigbee ENV — shared temp/RH offset UI. */
     hub_build_climate_offset_block(body);
 }
 

@@ -28,7 +28,7 @@ CONFIG_ESP_TASK_WDT_TIMEOUT_S=15
 # LVGL Kconfig is registered by the lvgl component; keep LVGL options in each
 # project's sdkconfig.defaults / presets (not here) to avoid "unknown kconfig symbol" warnings.
 
-CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=16384
 CONFIG_IDF_EXPERIMENTAL_FEATURES=y
 
 # Withthewind RGB/LVGL — 3 FB + avoid_tear + bounce (must match withthewind_board_lvgl_init)

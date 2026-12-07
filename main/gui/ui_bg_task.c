@@ -25,10 +25,8 @@ static const char *TAG = "ui_bg";
 #define UI_BG_I2C_LOCK_MS   200
 /* Indoor temp changes slowly; 2s polling only burned I2C when AHT20 missing. */
 #define UI_BG_TEMP_POLL_MS           10000
-#define UI_BG_AHT20_FIRST_POLL_MS    300
 #define UI_BG_AHT20_RETRY_BASE_MS    5000
 #define UI_BG_AHT20_RETRY_MAX_MS     (30 * 60 * 1000)
-#define UI_BG_AHT20_READ_RETRY_MS    1000
 
 #define UI_EXTRA_TEMP_NS     "ui_extra_temp"
 #define UI_EXTRA_KEY_SCREEN3 "screen3_temp"
@@ -55,18 +53,15 @@ static int s_indoor_cached = 999999;
 static int s_rh_cached = 999999;
 static volatile float s_indoor_lvgl_pending_c;
 static volatile int s_rh_lvgl_pending = 999999;
-static volatile bool s_indoor_lvgl_acked;
 static TickType_t s_aht20_next_action;
 static uint8_t s_aht20_fail_streak;
 static bool s_aht20_absent_logged;
-static bool s_aht20_sample_logged;
 
 static void ui_bg_indoor_lvgl_cb(void *user_data)
 {
     (void)user_data;
     extern void ui_runtime_indoor_apply_climate(float temp_c, int rh_pct);
     ui_runtime_indoor_apply_climate(s_indoor_lvgl_pending_c, s_rh_lvgl_pending);
-    s_indoor_lvgl_acked = true;
 }
 
 static bool s_ui_bg_tp_lock_held;
@@ -148,8 +143,7 @@ static void ui_bg_aht20_ensure_init(void)
         s_aht20_ready = true;
         s_aht20_fail_streak = 0;
         s_aht20_absent_logged = false;
-        /* First sample quickly so home leaves "--" without waiting a full poll. */
-        ui_bg_aht20_schedule(UI_BG_AHT20_FIRST_POLL_MS);
+        ui_bg_aht20_schedule(UI_BG_TEMP_POLL_MS);
         ESP_LOGI(TAG, "AHT20 ready (bg task)");
         return;
     }
@@ -195,46 +189,28 @@ static void ui_bg_aht20_poll(void)
         return;
     }
     if (!ui_bg_i2c_lock()) {
-        ui_bg_aht20_schedule(UI_BG_AHT20_READ_RETRY_MS);
+        ui_bg_aht20_schedule(UI_BG_AHT20_RETRY_BASE_MS);
         return;
     }
     float c = 0.0f;
     float rh = 0.0f;
     esp_err_t err = aht20_read(&c, &rh);
     ui_bg_i2c_unlock();
+    ui_bg_aht20_schedule(UI_BG_TEMP_POLL_MS);
     if (err != ESP_OK) {
-        /* ALS exclusive / pause → INVALID_STATE; retry soon, don't wait 10s. */
-        ui_bg_aht20_schedule(UI_BG_AHT20_READ_RETRY_MS);
-        static uint8_t s_read_fail_log;
-        if ((++s_read_fail_log % 8u) == 1u) {
-            ESP_LOGW(TAG, "AHT20 read failed: %s (retry %ums)",
-                     esp_err_to_name(err), (unsigned)UI_BG_AHT20_READ_RETRY_MS);
-        }
         return;
     }
 
     const int ti = (int)(c >= 0.0f ? (c + 0.5f) : (c - 0.5f));
     const int rhi = (int)(rh + 0.5f);
-    /* Re-push until LVGL cb acks — a dropped notify used to stick UI on "--". */
-    if (ti == s_indoor_cached && rhi == s_rh_cached && s_indoor_lvgl_acked) {
-        ui_bg_aht20_schedule(UI_BG_TEMP_POLL_MS);
+    if (ti == s_indoor_cached && rhi == s_rh_cached) {
         return;
     }
     s_indoor_cached = ti;
     s_rh_cached = rhi;
     s_indoor_lvgl_pending_c = c;
     s_rh_lvgl_pending = rhi;
-    s_indoor_lvgl_acked = false;
-    if (!gui_task_post_lvgl(ui_bg_indoor_lvgl_cb, NULL)) {
-        ui_bg_aht20_schedule(UI_BG_AHT20_READ_RETRY_MS);
-        return;
-    }
-    /* Confirm async apply soon; settle to 10s once acked. */
-    ui_bg_aht20_schedule(UI_BG_AHT20_READ_RETRY_MS);
-    if (!s_aht20_sample_logged) {
-        s_aht20_sample_logged = true;
-        ESP_LOGI(TAG, "AHT20 sample → UI: %.1fC %d%%RH", (double)c, rhi);
-    }
+    (void)gui_task_notify_lvgl(ui_bg_indoor_lvgl_cb, NULL);
 }
 #endif /* CONFIG_AHT20_ENABLE */
 

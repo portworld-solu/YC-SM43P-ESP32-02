@@ -876,12 +876,14 @@ static void ip_event_handler(void *arg, esp_event_base_t event_base, int32_t eve
         esp_sntp_restart();
     }
 
-    /* Start cloud / HA MQTT only after IP is ready. */
+    /* Start cloud / HA MQTT only after IP is ready (respects user toggles). */
 #if APP_FEATURE_MQTT
     (void)wifi_bemfa_client_start();
 #endif
 #if APP_FEATURE_HA_MQTT
-    (void)wifi_ha_mqtt_client_start();
+    if (wifi_ha_mqtt_client_user_enabled()) {
+        (void)wifi_ha_mqtt_client_start();
+    }
 #endif
 
     /* Update About page (Screen11): Wi-Fi BSSID (AP MAC) + STA IP */

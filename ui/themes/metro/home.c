@@ -7,8 +7,6 @@
 #include "hub_icons.h"
 #include "hub_i18n.h"
 #include "app_ui.h"
-#include "hub_climate_offset.h"
-
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
@@ -54,23 +52,17 @@ void build_home(lv_obj_t *parent)
              hub_model_room_active(0) ? hub_tr("运行", "Active") : hub_tr("待机", "Idle"));
     snprintf(sub1, sizeof(sub1), "%s",
              hub_model_room_active(1) ? hub_tr("运行", "Active") : hub_tr("待机", "Idle"));
-    char sub_clim[24];
+    char sub_set[24];
     snprintf(sub_net, sizeof(sub_net), "%s", m->protos[3].ok ? "ON" : "OFF");
     snprintf(sub_b, sizeof(sub_b), "%d/%d", hub_model_ok_count(), HUB_PROTO_COUNT);
-    const bool clim_ok = hub_climate_ui_available();
-    if (clim_ok) {
-        snprintf(sub_clim, sizeof(sub_clim), "%.0f°/%d%%", (double)hub_climate_display_temp_c(),
-                 hub_climate_display_rh());
-    } else {
-        snprintf(sub_clim, sizeof(sub_clim), "--°/--%%");
-    }
+    snprintf(sub_set, sizeof(sub_set), "%s", hub_tr("设置", "Setup"));
     const char *labels[] = {
         hub_model_room_name(0), hub_model_room_name(1), hub_model_room_name(2),
         hub_tr("情景", "Scenes"), hub_tr("总线", "Gateway"), hub_tr("网络", "Network"),
-        hub_tr("气候", "Climate"),
+        hub_tr("设置", "Settings"),
     };
     const char *subs[] = {sub0, sub1, "4 pts", hub_model_scene_label(m->active_scene), sub_b, sub_net,
-                          sub_clim};
+                          sub_set};
     lv_color_t colors[] = {
         LV_COLOR_MAKE(0x00, 0xbc, 0xf2), LV_COLOR_MAKE(0x87, 0x64, 0xb8), LV_COLOR_MAKE(0x10, 0x7c, 0x10),
         LV_COLOR_MAKE(0xff, 0x8c, 0x00), LV_COLOR_MAKE(0xe7, 0x48, 0x56), LV_COLOR_MAKE(0x00, 0x78, 0xd4),
@@ -82,7 +74,7 @@ void build_home(lv_obj_t *parent)
     int rooms[] = {0, 1, 2, -1, -1, -1, -1};
     hub_route_t routes[] = {
         HUB_ROUTE_ROOM, HUB_ROUTE_ROOM, HUB_ROUTE_ROOM, HUB_ROUTE_SCENES,
-        HUB_ROUTE_GATEWAY, HUB_ROUTE_NETWORK, HUB_ROUTE_SENSOR_CAL,
+        HUB_ROUTE_GATEWAY, HUB_ROUTE_NETWORK, HUB_ROUTE_SETTINGS,
     };
     for (int i = 0; i < 7; i++) {
         lv_obj_t *b = lv_btn_create(grid);
@@ -98,7 +90,8 @@ void build_home(lv_obj_t *parent)
         }
         lv_obj_t *n = lv_label_create(b);
         lv_label_set_text(n, labels[i]);
-        hub_style_label(n, lv_color_hex(0xffffff), cs[i] == 2 ? hub_font_clock() : hub_font());
+        /* Never use clock face for room/scene CJK labels — digits-only → tofu. */
+        hub_style_label(n, lv_color_hex(0xffffff), hub_font());
         lv_obj_align(n, LV_ALIGN_BOTTOM_LEFT, 10, -22);
         lv_obj_t *s = lv_label_create(b);
         lv_label_set_text(s, subs[i]);

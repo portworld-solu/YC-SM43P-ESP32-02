@@ -6,9 +6,12 @@
 #include "hub_model.h"
 #include "hub_icons.h"
 #include "hub_i18n.h"
+#include "hub_climate_offset.h"
 #include "app_bus_bridge.h"
 #include "app_beep.h"
 #include "app_modbus_map.h"
+#include "app_zigbee_gw.h"
+#include "app_zigbee_map.h"
 
 #include "sdkconfig.h"
 #include "freertos/FreeRTOS.h"
@@ -24,13 +27,12 @@
 
 #define PAGE_SIZE 6
 /**
- * Slot model mirrors Smart-LVGL-main_v2.0 `lv_nt_slot` + `lv_nt_layout`:
- *   n=1        → SINGLE  (full page)
- *   n=2 / n=3  → TALL    (full-width rows; 二分 / 三分)
- *   n=5 idx0   → WIDE    (top span; still compact vertically)
- *   n=4/5/6    → HALF    (2-col cells; 四分 / 六分)
- * Body height ~340px after chrome on 480×480.
+ * Size-budget paging (480×480 body ~3 rows):
+ *   HALF unit = 1  (simple on/off / dimmer / sensor)
+ *   FULL unit = 2  (RGB / multi-EP / clim / curtain — owns a whole row)
+ *   Page budget = 6 units (3 rows × 2 cols). Overflow → next subpage.
  */
+#define ROOM_PAGE_UNITS 6
 #define ROOM_GRID_GAP_ROW 12
 #define ROOM_GRID_GAP_COL 12
 
@@ -75,10 +77,10 @@ static void tile_metrics(room_tile_t t, room_tile_metrics_t *m)
 {
     /* Tuned from Smart-LVGL lv_nt_slot_metrics + 480 budget. */
     static const room_tile_metrics_t k_tab[] = {
-        /* SINGLE */ { 16, 14, 52, 28, 48, 22, 52, 22, 48, 18, true,  true  },
-        /* TALL   */ { 12, 10, 44, 24, 40, 18, 44, 18, 40, 14, false, true  },
-        /* WIDE   */ { 12, 8,  42, 22, 42, 18, 42, 18, 40, 14, false, true  },
-        /* HALF   */ { 10, 8,  36, 20, 36, 16, 36, 16, 34, 12, false, false },
+        /* SINGLE */ { 16, 10, 52, 28, 48, 22, 44, 22, 48, 22, true,  true  },
+        /* TALL   */ { 12, 8,  44, 24, 40, 18, 40, 18, 40, 20, false, true  },
+        /* WIDE   */ { 12, 8,  42, 22, 42, 18, 40, 18, 40, 18, false, true  },
+        /* HALF   */ { 10, 6,  36, 20, 36, 16, 32, 16, 34, 16, false, false },
     };
     *m = k_tab[(int)t];
 }
@@ -87,9 +89,11 @@ typedef struct {
     int room;
     int slot;
     int delta;
+    uint16_t addr; /**< Zigbee NWK for per-gang ctrl (0 = model slot) */
+    uint8_t ep;
 } w_ud_t;
 
-static w_ud_t s_ud_pool[32];
+static w_ud_t s_ud_pool[64];
 static int s_ud_n;
 static int s_mb_edit_slot;
 
@@ -100,13 +104,23 @@ void hub_room_mb_edit_set_slot(int slot)
 
 static w_ud_t *ud_alloc(int room, int slot, int delta)
 {
-    if (s_ud_n >= 32) {
+    if (s_ud_n >= 64) {
         s_ud_n = 0;
     }
     w_ud_t *u = &s_ud_pool[s_ud_n++];
     u->room = room;
     u->slot = slot;
     u->delta = delta;
+    u->addr = 0;
+    u->ep = 0;
+    return u;
+}
+
+static w_ud_t *ud_alloc_ep(uint16_t addr, uint8_t ep)
+{
+    w_ud_t *u = ud_alloc(0, 0, 0);
+    u->addr = addr;
+    u->ep = ep;
     return u;
 }
 
@@ -152,8 +166,7 @@ static void subpage_cb(lv_event_t *e)
     /* Kept for potential UI chrome; primary paging is hub_nav swipe. */
     int dir = (int)(intptr_t)lv_event_get_user_data(e);
     hub_model_t *m = hub_model();
-    int enabled = hub_model_enabled_widget_count(m->room_idx);
-    int pages = enabled > 0 ? (enabled + PAGE_SIZE - 1) / PAGE_SIZE : 1;
+    int pages = hub_room_subpage_count(m->room_idx);
     if (dir > 0) {
         if (m->room_subpage < pages - 1) {
             m->room_subpage++;
@@ -178,11 +191,126 @@ static void bus_notify(int room, int slot)
     (void)app_bus_bridge_notify_widget(room, slot);
 }
 
+static void room_all_on_cb(lv_event_t *e)
+{
+    (void)e;
+    int room = hub_model()->room_idx;
+    app_beep_click_if_enabled();
+    (void)app_bus_bridge_room_lights(room, true);
+    hub_model_toast(hub_tr("房间全开已下发", "Room all-on sent"));
+    hub_ui_refresh();
+}
+
+static void room_all_off_cb(lv_event_t *e)
+{
+    (void)e;
+    int room = hub_model()->room_idx;
+    app_beep_click_if_enabled();
+    (void)app_bus_bridge_room_lights(room, false);
+    hub_model_toast(hub_tr("房间全关已下发", "Room all-off sent"));
+    hub_ui_refresh();
+}
+
 static void toggle_slot_cb(lv_event_t *e)
 {
     w_ud_t *u = (w_ud_t *)lv_event_get_user_data(e);
     hub_model_toggle_widget(u->room, u->slot);
     hub_ui_refresh();
+    bus_notify(u->room, u->slot);
+}
+
+/** Per-gang control: always single-EP On/Off (never Toggle / never ep=0 fan-out).
+ * delta: 0=off, 1=on, 2=flip using last known EP state (unknown → On). */
+static void gang_onoff_cb(lv_event_t *e)
+{
+    w_ud_t *u = (w_ud_t *)lv_event_get_user_data(e);
+    if (!u || u->addr == 0 || u->ep == 0) {
+        return;
+    }
+    /* Stop click bubbling into card/master handlers. */
+    lv_event_stop_bubbling(e);
+    uint8_t mode;
+    if (u->delta == 2) {
+        bool next_on = true;
+        if (app_zigbee_gw_ep_on_known(u->addr, u->ep)) {
+            next_on = !app_zigbee_gw_ep_is_on(u->addr, u->ep);
+        }
+        mode = next_on ? 1u : 0u;
+    } else {
+        mode = (u->delta != 0) ? 1u : 0u;
+    }
+    (void)app_bus_bridge_ctrl_onoff(u->addr, u->ep, mode);
+    /* Optimistic chip paint without full-page rebuild. */
+    app_zigbee_gw_ep_note_onoff(u->addr, u->ep, mode != 0);
+    hub_ui_notify_soft();
+}
+
+static void rgb_preset_cb(lv_event_t *e)
+{
+    w_ud_t *u = (w_ud_t *)lv_event_get_user_data(e);
+    if (!u) {
+        return;
+    }
+    /* delta encodes hue degrees; sat fixed at 100 */
+    hub_model_set_widget_color(u->room, u->slot, u->delta, 100);
+    hub_widget_t *w = hub_model_widget_by_slot(u->room, u->slot);
+    if (w && !w->on) {
+        hub_model_toggle_widget(u->room, u->slot);
+    }
+    bus_notify(u->room, u->slot);
+}
+
+static void rgb_ct_cb(lv_event_t *e)
+{
+    w_ud_t *u = (w_ud_t *)lv_event_get_user_data(e);
+    if (!u || u->addr == 0) {
+        return;
+    }
+    /* delta = mireds (warm≈370, neutral≈250, cool≈153) */
+    (void)app_bus_bridge_ctrl_color_temp(u->addr, u->ep, (uint16_t)u->delta);
+}
+
+static void rgb_identify_cb(lv_event_t *e)
+{
+    w_ud_t *u = (w_ud_t *)lv_event_get_user_data(e);
+    if (!u || u->addr == 0) {
+        return;
+    }
+    (void)app_bus_bridge_identify_blink(u->addr, u->ep, 4);
+    hub_model_toast(hub_tr("识别闪烁中…", "Identifying…"));
+}
+
+static void rgb_hue_slider_cb(lv_event_t *e)
+{
+    w_ud_t *u = (w_ud_t *)lv_event_get_user_data(e);
+    lv_obj_t *sl = lv_event_get_target(e);
+    if (!u || !sl) {
+        return;
+    }
+    int hue = (int)lv_slider_get_value(sl);
+    hub_widget_t *w = hub_model_widget_by_slot(u->room, u->slot);
+    int sat = w ? (w->sat ? w->sat : 80) : 80;
+    hub_model_set_widget_color(u->room, u->slot, hue, sat);
+    if (w && !w->on) {
+        hub_model_toggle_widget(u->room, u->slot);
+    }
+    bus_notify(u->room, u->slot);
+}
+
+static void rgb_sat_slider_cb(lv_event_t *e)
+{
+    w_ud_t *u = (w_ud_t *)lv_event_get_user_data(e);
+    lv_obj_t *sl = lv_event_get_target(e);
+    if (!u || !sl) {
+        return;
+    }
+    int sat = (int)lv_slider_get_value(sl);
+    hub_widget_t *w = hub_model_widget_by_slot(u->room, u->slot);
+    int hue = w ? w->hue : 0;
+    hub_model_set_widget_color(u->room, u->slot, hue, sat);
+    if (w && !w->on) {
+        hub_model_toggle_widget(u->room, u->slot);
+    }
     bus_notify(u->room, u->slot);
 }
 
@@ -267,6 +395,14 @@ static const char *room_wtype_label(hub_wtype_t t)
         return hub_tr("风扇", "Fan");
     case HUB_W_PLUG:
         return hub_tr("插座", "Outlet");
+    case HUB_W_RGB:
+        return hub_tr("彩灯", "RGB");
+    case HUB_W_CONTACT:
+        return hub_tr("门窗", "Contact");
+    case HUB_W_MOTION:
+        return hub_tr("人体存在", "Presence");
+    case HUB_W_ENV:
+        return hub_tr("温湿度", "Climate");
     default:
         return hub_tr("开关", "Switch");
     }
@@ -573,7 +709,7 @@ static void open_type_picker(int slot)
 
         lv_obj_t *panel = lv_obj_create(s_type_sheet);
         lv_obj_remove_style_all(panel);
-        lv_obj_set_size(panel, 420, 300);
+        lv_obj_set_size(panel, 420, 360);
         lv_obj_set_style_radius(panel, p->radius ? p->radius : 12, 0);
         lv_obj_set_style_bg_color(panel, p->bg_card, 0);
         lv_obj_set_style_bg_opa(panel, LV_OPA_COVER, 0);
@@ -662,8 +798,7 @@ static void room_page_nav_cb(lv_event_t *e)
 {
     int dir = (int)(intptr_t)lv_event_get_user_data(e);
     hub_model_t *m = hub_model();
-    int enabled = hub_model_enabled_widget_count(m->room_idx);
-    int pages = enabled > 0 ? (enabled + PAGE_SIZE - 1) / PAGE_SIZE : 1;
+    int pages = hub_room_subpage_count(m->room_idx);
     if (dir > 0) {
         if (m->room_subpage < pages - 1) {
             m->room_subpage++;
@@ -680,6 +815,7 @@ static hub_ico_t ico_for(hub_wtype_t t)
     switch (t) {
     case HUB_W_ONOFF:
     case HUB_W_DIMMER:
+    case HUB_W_RGB:
         return HUB_ICO_BULB;
     case HUB_W_CURTAIN:
         return HUB_ICO_CURTAIN;
@@ -693,6 +829,12 @@ static hub_ico_t ico_for(hub_wtype_t t)
         return HUB_ICO_FAN;
     case HUB_W_PLUG:
         return HUB_ICO_PLUG;
+    case HUB_W_CONTACT:
+        return HUB_ICO_LOCK;
+    case HUB_W_MOTION:
+        return HUB_ICO_SHIELD;
+    case HUB_W_ENV:
+        return HUB_ICO_GAUGE;
     default:
         return HUB_ICO_HOME;
     }
@@ -706,8 +848,11 @@ static bool widget_active(const hub_widget_t *w)
     if (w->type == HUB_W_CURTAIN || w->type == HUB_W_SHUTTER) {
         return w->level > 50;
     }
-    if (w->type == HUB_W_DIMMER) {
+    if (w->type == HUB_W_DIMMER || w->type == HUB_W_RGB) {
         return w->on && w->level > 0;
+    }
+    if (w->type == HUB_W_ENV) {
+        return true; /* always show as live sensor card */
     }
     return w->on;
 }
@@ -1064,9 +1209,9 @@ static void slider_cb(lv_event_t *e)
     lv_obj_t *sl = lv_event_get_target(e);
     int val = (int)lv_slider_get_value(sl);
     hub_model_set_widget_level(u->room, u->slot, val);
+    /* Live drag updates model only; TX once on release — no full-page rebuild. */
     if (lv_event_get_code(e) == LV_EVENT_RELEASED) {
-        hub_ui_refresh();
-        bus_notify(u->room, u->slot); /* write once on release, not every drag tick */
+        bus_notify(u->room, u->slot);
     }
 }
 
@@ -1098,6 +1243,63 @@ static void style_dimmer_slider(lv_obj_t *sl, bool zen)
  *   Curtain/Shutter: top(badge|name|%) → spacer? → 3 ctrl btns
  *   Clim/Thermo:     top(badge|title|pwr) → spacer? → temp ±
  */
+/**
+ * Multi-EP gangs: one chip per EP (开/关共用).
+ * Chip highlight = that EP's last OnOff — never mirrors sibling gangs.
+ */
+static void paint_gang_row(lv_obj_t *cell, const app_zigbee_dev_t *zd, const room_tile_metrics_t *tm,
+                           bool compact, bool zen)
+{
+    (void)compact;
+    const hub_palette_t *p = hub_palette();
+    const uint8_t n_ep = zd->ep_count < APP_ZB_EP_MAX ? zd->ep_count : (uint8_t)APP_ZB_EP_MAX;
+    const lv_coord_t row_h = tm->ctrl_h > 0 ? tm->ctrl_h : 32;
+
+    lv_obj_t *gangs = mk_flex_row(cell);
+    lv_obj_set_height(gangs, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(gangs, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_column(gangs, 4, 0);
+    lv_obj_set_style_pad_row(gangs, 4, 0);
+    lv_obj_set_flex_align(gangs, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_START);
+    lv_obj_clear_flag(gangs, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
+
+    for (uint8_t gi = 0; gi < n_ep; gi++) {
+        uint8_t ep = zd->eps[gi] ? zd->eps[gi] : (uint8_t)(gi + 1);
+        bool ep_on = app_zigbee_gw_ep_is_on(zd->short_addr, ep);
+        w_ud_t *u = ud_alloc_ep(zd->short_addr, ep);
+        u->delta = 2; /* flip this EP only */
+        lv_obj_t *b = lv_btn_create(gangs);
+        lv_obj_remove_style_all(b);
+        style_ctrl_btn(b, ep_on, zen);
+        lv_obj_set_size(b, 52, row_h);
+        lv_obj_set_flex_grow(b, 1);
+        lv_obj_set_style_min_width(b, 44, 0);
+        lv_obj_clear_flag(b, LV_OBJ_FLAG_GESTURE_BUBBLE | LV_OBJ_FLAG_EVENT_BUBBLE);
+        lv_obj_add_event_cb(b, gang_onoff_cb, LV_EVENT_CLICKED, u);
+        char glab[8];
+        snprintf(glab, sizeof(glab), "L%u", (unsigned)(gi + 1));
+        mk_lbl(b, glab, ep_on ? p->ink_on : p->accent);
+        lv_obj_center(lv_obj_get_child(b, 0));
+    }
+}
+
+static const app_zigbee_dev_t *multi_ep_for_slot(int room, int slot)
+{
+    const app_zigbee_binding_t *zb = app_zigbee_map_find(room, slot);
+    if (!zb || !zb->short_addr || zb->endpoint != 0) {
+        return NULL;
+    }
+    uint16_t nwk = app_zigbee_gw_resolve_nwk(zb->short_addr);
+    size_t dn = app_zigbee_gw_device_count();
+    for (size_t di = 0; di < dn; di++) {
+        const app_zigbee_dev_t *cand = app_zigbee_gw_device_at(di);
+        if (cand && cand->short_addr == nwk && cand->ep_count > 1) {
+            return cand;
+        }
+    }
+    return NULL;
+}
+
 static void paint_widget(lv_obj_t *cell, hub_widget_t *w, int room, room_tile_t tile)
 {
     const hub_palette_t *p = hub_palette();
@@ -1112,71 +1314,234 @@ static void paint_widget(lv_obj_t *cell, hub_widget_t *w, int room, room_tile_t 
     /* Only SINGLE uses a grow spacer; HALF/TALL use SPACE_BETWEEN (see cell_prep). */
     bool spacer_grow = tm.use_spacer;
     bool half = (tile == ROOM_TILE_HALF);
+    bool roomy = (tile == ROOM_TILE_SINGLE || tile == ROOM_TILE_TALL);
     cell_prep(cell, on, &tm);
 
     const char *wname = room_wtype_label(w->type);
     char val[24];
 
     if (w->type == HUB_W_ONOFF || w->type == HUB_W_FAN || w->type == HUB_W_PLUG) {
-        /* Align with Dimmer: badge+pwr on top row, title+value on second row. */
-        lv_obj_t *top = mk_flex_row(cell);
-        lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        add_badge(top, ico_for(w->type), on, &tm);
-        add_pwr_btn(top, w->on, room, slot, &tm);
-        mk_spacer(cell, spacer_grow);
+        const app_zigbee_dev_t *zd = multi_ep_for_slot(room, slot);
 
-        lv_obj_t *title_row = mk_flex_row(cell);
-        lv_obj_set_flex_align(title_row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+        if (half) {
+            /* Compact HALF: [badge|name|status] + gang chips OR pwr */
+            lv_obj_t *top = mk_flex_row(cell);
+            lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                                  LV_FLEX_ALIGN_CENTER);
+            add_badge(top, ico_for(w->type), on, &tm);
+            mk_title_lbl(top, wname, p->t1);
+            if (zd) {
+                /* Multi-gang: no master power — it fan-outs ep=0 and stomps siblings. */
+                snprintf(val, sizeof(val), "%u路", (unsigned)zd->ep_count);
+                lv_obj_t *st = mk_lbl(top, val, p->t3);
+                lv_obj_set_style_text_font(st, hub_font_small(), 0);
+                paint_gang_row(cell, zd, &tm, true, zen);
+            } else {
+                snprintf(val, sizeof(val), "%s", w->on ? "ON" : "OFF");
+                lv_obj_t *st = mk_lbl(top, val, w->on ? p->accent : p->t3);
+                lv_obj_set_style_text_font(st, hub_font_small(), 0);
+                add_pwr_btn(top, w->on, room, slot, &tm);
+                lv_obj_add_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+                lv_obj_add_event_cb(cell, toggle_slot_cb, LV_EVENT_CLICKED, ud_alloc(room, slot, 0));
+            }
+        } else {
+            /* SINGLE / TALL / WIDE: header + optional status + gangs */
+            lv_obj_t *top = mk_flex_row(cell);
+            lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                                  LV_FLEX_ALIGN_CENTER);
+            add_badge(top, ico_for(w->type), on, &tm);
+            mk_title_lbl(top, wname, p->t1);
+            if (zd) {
+                snprintf(val, sizeof(val), "%u路", (unsigned)zd->ep_count);
+                lv_obj_t *st = mk_lbl(top, val, p->t3);
+                if (tile == ROOM_TILE_SINGLE) {
+                    hub_style_label(st, p->t3, hub_font_small());
+                }
+            } else {
+                snprintf(val, sizeof(val), "%s", w->on ? "ON" : "OFF");
+                lv_obj_t *st = mk_lbl(top, val, w->on ? p->accent : p->t3);
+                if (tile == ROOM_TILE_SINGLE) {
+                    hub_style_label(st, w->on ? p->accent : p->t3, hub_font_clock());
+                }
+                add_pwr_btn(top, w->on, room, slot, &tm);
+            }
+            if (tile == ROOM_TILE_SINGLE) {
+                mk_spacer(cell, spacer_grow);
+            }
+
+            if (zd) {
+                paint_gang_row(cell, zd, &tm, false, zen);
+            } else {
+                lv_obj_add_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+                lv_obj_add_event_cb(cell, toggle_slot_cb, LV_EVENT_CLICKED, ud_alloc(room, slot, 0));
+            }
+        }
+    } else if (w->type == HUB_W_DIMMER || w->type == HUB_W_RGB) {
+        /*
+         * Compact vertical budget (esp. TALL shared rows):
+         *   one header [badge|name|%|pwr] → level slider → (SINGLE only: hue/sat) → presets
+         * Avoid extra title rows / hue+sat on TALL — they clipped buttons & killed hits.
+         */
+        lv_obj_t *top = mk_flex_row(cell);
+        lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
                               LV_FLEX_ALIGN_CENTER);
-        mk_title_lbl(title_row, wname, p->t1);
-        snprintf(val, sizeof(val), "%s", w->on ? "ON" : "OFF");
-        mk_lbl(title_row, val, w->on ? p->accent : p->t3);
-
-        lv_obj_add_flag(cell, LV_OBJ_FLAG_CLICKABLE);
-        lv_obj_add_event_cb(cell, toggle_slot_cb, LV_EVENT_CLICKED, ud_alloc(room, slot, 0));
-    } else if (w->type == HUB_W_DIMMER) {
-        /* top [badge|pwr] → (spacer) → [name|pct] → slider */
-        lv_obj_t *top = mk_flex_row(cell);
-        lv_obj_set_flex_align(top, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
         add_badge(top, HUB_ICO_BULB, on, &tm);
-        add_pwr_btn(top, w->on, room, slot, &tm);
-        mk_spacer(cell, spacer_grow);
-
-        lv_obj_t *title_row = mk_flex_row(cell);
-        lv_obj_set_flex_align(title_row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        mk_title_lbl(title_row, wname, p->t1);
+        mk_title_lbl(top, wname, p->t1);
         snprintf(val, sizeof(val), "%d%%", w->on ? w->level : 0);
-        mk_lbl(title_row, val, on ? p->accent : p->t4);
+        lv_obj_t *pct = mk_lbl(top, val, on ? p->accent : p->t4);
+        if (tile == ROOM_TILE_SINGLE) {
+            hub_style_label(pct, on ? p->accent : p->t4, hub_font_clock());
+        } else if (half) {
+            lv_obj_set_style_text_font(pct, hub_font_small(), 0);
+        }
+        add_pwr_btn(top, w->on, room, slot, &tm);
+        if (tile == ROOM_TILE_SINGLE) {
+            mk_spacer(cell, spacer_grow);
+        }
 
+        lv_coord_t sl_h = tm.slider_h > 16 ? tm.slider_h : 16;
         lv_obj_t *sl = lv_slider_create(cell);
         lv_obj_set_width(sl, LV_PCT(100));
-        lv_obj_set_height(sl, tm.slider_h);
+        lv_obj_set_height(sl, sl_h);
         lv_slider_set_range(sl, 0, 100);
         lv_slider_set_value(sl, w->on ? w->level : 0, LV_ANIM_OFF);
         style_dimmer_slider(sl, zen);
         lv_obj_clear_flag(sl, LV_OBJ_FLAG_GESTURE_BUBBLE);
+        lv_obj_set_ext_click_area(sl, 14);
         lv_obj_add_event_cb(sl, slider_cb, LV_EVENT_VALUE_CHANGED, ud_alloc(room, slot, 0));
         lv_obj_add_event_cb(sl, slider_cb, LV_EVENT_RELEASED, ud_alloc(room, slot, 0));
         if (!w->on) {
             lv_obj_set_style_opa(sl, LV_OPA_40, 0);
         }
+
+        if (w->type == HUB_W_RGB) {
+            const app_zigbee_binding_t *zb = app_zigbee_map_find(room, slot);
+            uint16_t nwk = zb ? app_zigbee_gw_resolve_nwk(zb->short_addr) : 0;
+            uint8_t ep = zb ? zb->endpoint : 0;
+
+            /* Fine hue/sat only when the card owns the full page height. */
+            if (tile == ROOM_TILE_SINGLE) {
+                lv_obj_t *hrow = mk_flex_row(cell);
+                lv_obj_set_height(hrow, 32);
+                lv_obj_set_flex_align(hrow, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                                      LV_FLEX_ALIGN_CENTER);
+                lv_obj_set_style_pad_column(hrow, 8, 0);
+                lv_obj_clear_flag(hrow, LV_OBJ_FLAG_GESTURE_BUBBLE);
+                lv_obj_t *hl = mk_lbl(hrow, hub_tr("色相", "Hue"), p->t3);
+                lv_obj_set_width(hl, 40);
+                lv_obj_t *hsl = lv_slider_create(hrow);
+                lv_obj_set_flex_grow(hsl, 1);
+                lv_obj_set_height(hsl, 18);
+                lv_slider_set_range(hsl, 0, 360);
+                lv_slider_set_value(hsl, w->hue, LV_ANIM_OFF);
+                style_dimmer_slider(hsl, zen);
+                lv_obj_clear_flag(hsl, LV_OBJ_FLAG_GESTURE_BUBBLE);
+                lv_obj_set_ext_click_area(hsl, 12);
+                lv_obj_add_event_cb(hsl, rgb_hue_slider_cb, LV_EVENT_RELEASED,
+                                    ud_alloc(room, slot, 0));
+
+                lv_obj_t *srow = mk_flex_row(cell);
+                lv_obj_set_height(srow, 32);
+                lv_obj_set_flex_align(srow, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                                      LV_FLEX_ALIGN_CENTER);
+                lv_obj_set_style_pad_column(srow, 8, 0);
+                lv_obj_clear_flag(srow, LV_OBJ_FLAG_GESTURE_BUBBLE);
+                lv_obj_t *slbl = mk_lbl(srow, hub_tr("饱和", "Sat"), p->t3);
+                lv_obj_set_width(slbl, 40);
+                lv_obj_t *ssl = lv_slider_create(srow);
+                lv_obj_set_flex_grow(ssl, 1);
+                lv_obj_set_height(ssl, 18);
+                lv_slider_set_range(ssl, 1, 100);
+                lv_slider_set_value(ssl, w->sat ? w->sat : 80, LV_ANIM_OFF);
+                style_dimmer_slider(ssl, zen);
+                lv_obj_clear_flag(ssl, LV_OBJ_FLAG_GESTURE_BUBBLE);
+                lv_obj_set_ext_click_area(ssl, 12);
+                lv_obj_add_event_cb(ssl, rgb_sat_slider_cb, LV_EVENT_RELEASED,
+                                    ud_alloc(room, slot, 0));
+            }
+
+            static const struct {
+                const char *zh;
+                const char *en;
+                int hue; /* <0 → mireds / identify codes */
+            } k_presets[] = {
+                {"红", "R", 0},
+                {"绿", "G", 120},
+                {"蓝", "B", 240},
+                {"紫", "V", 300},
+                {"暖", "WW", -370},
+                {"中", "NW", -250},
+                {"冷", "CW", -153},
+                {"闪", "ID", -999},
+            };
+            /* TALL: RGB + CT (6); HALF: RGB only; SINGLE: all 8. */
+            size_t n_preset = (tile == ROOM_TILE_SINGLE) ? 8 : (half ? 4 : 6);
+            lv_coord_t preset_h = half ? 30 : (tm.ctrl_h > 0 ? tm.ctrl_h : 36);
+            lv_obj_t *colors = mk_flex_row(cell);
+            lv_obj_set_height(colors, LV_SIZE_CONTENT);
+            lv_obj_set_flex_flow(colors, LV_FLEX_FLOW_ROW_WRAP);
+            lv_obj_set_style_pad_column(colors, half ? 3 : 4, 0);
+            lv_obj_set_style_pad_row(colors, 4, 0);
+            lv_obj_set_flex_align(colors, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                                  LV_FLEX_ALIGN_START);
+            lv_obj_clear_flag(colors, LV_OBJ_FLAG_GESTURE_BUBBLE);
+            for (size_t ci = 0; ci < n_preset; ci++) {
+                bool sel = false;
+                if (k_presets[ci].hue >= 0) {
+                    int dh = w->hue - k_presets[ci].hue;
+                    if (dh < 0) {
+                        dh = -dh;
+                    }
+                    if (dh > 180) {
+                        dh = 360 - dh;
+                    }
+                    sel = (dh <= 15) && w->on;
+                }
+                lv_obj_t *b = lv_btn_create(colors);
+                lv_obj_remove_style_all(b);
+                style_ctrl_btn(b, sel, zen);
+                lv_obj_set_size(b, 48, preset_h);
+                lv_obj_set_flex_grow(b, 1);
+                lv_obj_set_style_min_width(b, 44, 0);
+                lv_obj_clear_flag(b, LV_OBJ_FLAG_GESTURE_BUBBLE);
+                if (k_presets[ci].hue == -999) {
+                    w_ud_t *u = ud_alloc_ep(nwk, ep);
+                    lv_obj_add_event_cb(b, rgb_identify_cb, LV_EVENT_CLICKED, u);
+                } else if (k_presets[ci].hue < 0) {
+                    w_ud_t *u = ud_alloc_ep(nwk, ep);
+                    u->delta = -k_presets[ci].hue;
+                    lv_obj_add_event_cb(b, rgb_ct_cb, LV_EVENT_CLICKED, u);
+                } else {
+                    lv_obj_add_event_cb(b, rgb_preset_cb, LV_EVENT_CLICKED,
+                                        ud_alloc(room, slot, k_presets[ci].hue));
+                }
+                mk_lbl(b, hub_tr(k_presets[ci].zh, k_presets[ci].en),
+                       sel ? p->ink_on : p->accent);
+                lv_obj_center(lv_obj_get_child(b, 0));
+            }
+        }
     } else if (w->type == HUB_W_CURTAIN || w->type == HUB_W_SHUTTER) {
         bool is_curtain = (w->type == HUB_W_CURTAIN);
-        /* HALF: [badge|name|%] then 3 btns; taller: same + optional spacer */
         lv_obj_t *hdr = mk_flex_row(cell);
         add_badge(hdr, ico_for(w->type), on, &tm);
         mk_title_lbl(hdr, wname, p->t1);
         snprintf(val, sizeof(val), "%d%%", w->level);
-        mk_lbl(hdr, val, p->t3);
+        lv_obj_t *pct = mk_lbl(hdr, val, p->t3);
+        if (half) {
+            lv_obj_set_style_text_font(pct, hub_font_small(), 0);
+        } else if (tile == ROOM_TILE_SINGLE) {
+            hub_style_label(pct, p->accent, hub_font_clock());
+        }
         mk_spacer(cell, spacer_grow);
 
         lv_obj_t *btns = lv_obj_create(cell);
         lv_obj_remove_style_all(btns);
         lv_obj_set_width(btns, LV_PCT(100));
-        lv_obj_set_height(btns, tm.ctrl_h);
+        lv_obj_set_height(btns, half ? (tm.ctrl_h > 28 ? tm.ctrl_h : 32) : tm.ctrl_h);
         lv_obj_set_flex_flow(btns, LV_FLEX_FLOW_ROW);
-        lv_obj_set_flex_align(btns, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
-        lv_obj_set_style_pad_column(btns, half ? 4 : 8, 0);
+        lv_obj_set_flex_align(btns, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(btns, half ? 4 : (roomy ? 10 : 8), 0);
         lv_obj_clear_flag(btns, LV_OBJ_FLAG_SCROLLABLE);
 
         const int levels[] = { 100, 50, 0 };
@@ -1206,115 +1571,375 @@ static void paint_widget(lv_obj_t *cell, hub_widget_t *w, int room, room_tile_t 
         }
     } else if (w->type == HUB_W_CLIM || w->type == HUB_W_THERMO) {
         lv_color_t hue = w->type == HUB_W_CLIM ? p->cool : p->heat;
-        /* [badge|title|pwr] → (spacer) → [temp | - | +] */
-        lv_obj_t *hdr = mk_flex_row(cell);
-        add_badge(hdr, ico_for(w->type), on, &tm);
-        mk_title_lbl(hdr, wname, p->t1);
-        add_pwr_btn(hdr, w->on, room, slot, &tm);
-        mk_spacer(cell, spacer_grow);
+        if (half) {
+            /* HALF: [badge|name|pwr] then [temp - +] tight */
+            lv_obj_t *hdr = mk_flex_row(cell);
+            add_badge(hdr, ico_for(w->type), on, &tm);
+            mk_title_lbl(hdr, wname, p->t1);
+            add_pwr_btn(hdr, w->on, room, slot, &tm);
+        } else {
+            lv_obj_t *hdr = mk_flex_row(cell);
+            add_badge(hdr, ico_for(w->type), on, &tm);
+            mk_title_lbl(hdr, wname, p->t1);
+            add_pwr_btn(hdr, w->on, room, slot, &tm);
+            mk_spacer(cell, spacer_grow);
+        }
 
         lv_obj_t *foot = mk_flex_row(cell);
-        lv_obj_set_flex_align(foot, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_flex_align(foot, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_CENTER);
         snprintf(val, sizeof(val), w->on ? "%d°" : "--", w->level);
         lv_obj_t *deg = lv_label_create(foot);
         lv_label_set_text(deg, val);
-        /* HALF: never use clock font — overflows short cells */
+        /* HALF: body font; SINGLE/TALL: clock digits */
         hub_style_label(deg, on ? hue : p->t4,
                         (tm.big_value && !half) ? hub_font_clock() : hub_font());
         lv_obj_set_flex_grow(deg, 1);
 
+        lv_coord_t step = half ? (tm.step > 28 ? tm.step : 28) : tm.step;
         lv_obj_t *am = lv_btn_create(foot);
         lv_obj_remove_style_all(am);
         style_ctrl_btn(am, false, zen);
         lv_obj_set_style_shadow_width(am, 0, 0);
-        lv_obj_set_size(am, tm.step, tm.step);
+        lv_obj_set_size(am, step, step);
         lv_obj_add_event_cb(am, step_slot_cb, LV_EVENT_CLICKED, ud_alloc(room, slot, -1));
-        hub_ico_add(am, HUB_ICO_MINUS, p->t1, tm.ctrl_ico);
+        hub_ico_add(am, HUB_ICO_MINUS, p->t1, half ? 14 : tm.ctrl_ico);
         lv_obj_center(lv_obj_get_child(am, 0));
 
         lv_obj_t *ap = lv_btn_create(foot);
         lv_obj_remove_style_all(ap);
         style_ctrl_btn(ap, false, zen);
         lv_obj_set_style_shadow_width(ap, 0, 0);
-        lv_obj_set_size(ap, tm.step, tm.step);
+        lv_obj_set_size(ap, step, step);
         lv_obj_add_event_cb(ap, step_slot_cb, LV_EVENT_CLICKED, ud_alloc(room, slot, 1));
-        hub_ico_add(ap, HUB_ICO_PLUS, p->t1, tm.ctrl_ico);
+        hub_ico_add(ap, HUB_ICO_PLUS, p->t1, half ? 14 : tm.ctrl_ico);
         lv_obj_center(lv_obj_get_child(ap, 0));
+    } else if (w->type == HUB_W_CONTACT || w->type == HUB_W_MOTION) {
+        /* Read-only binary sensors — no power button / no click toggle. */
+        bool alert = w->on;
+        lv_color_t st_c = alert ? p->alert : p->on;
+        lv_obj_t *hdr = mk_flex_row(cell);
+        lv_obj_set_flex_align(hdr, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_CENTER);
+        add_badge(hdr, ico_for(w->type), alert, &tm);
+        mk_title_lbl(hdr, wname, p->t1);
+        if (!half) {
+            mk_spacer(cell, spacer_grow);
+        }
+        const char *st =
+            (w->type == HUB_W_CONTACT)
+                ? (alert ? hub_tr("打开", "Open") : hub_tr("关闭", "Closed"))
+                : (alert ? hub_tr("有人", "Occupied") : hub_tr("无人", "Clear"));
+        lv_obj_t *st_row = mk_flex_row(cell);
+        lv_obj_t *stl = mk_lbl(st_row, st, st_c);
+        if (tile == ROOM_TILE_SINGLE) {
+            hub_style_label(stl, st_c, hub_font_clock());
+        }
+    } else if (w->type == HUB_W_ENV) {
+        lv_obj_t *hdr = mk_flex_row(cell);
+        lv_obj_set_flex_align(hdr, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_CENTER);
+        add_badge(hdr, HUB_ICO_GAUGE, true, &tm);
+        mk_title_lbl(hdr, wname, p->t1);
+        if (!half) {
+            mk_spacer(cell, spacer_grow);
+        }
+        /* Digits: hub_font_clock; units: hub_font. Pairs must be SIZE_CONTENT —
+         * mk_flex_row is LV_PCT(100) and nested rows would stack/overlap. */
+        lv_obj_t *foot = mk_flex_row(cell);
+        lv_obj_set_flex_align(foot, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_CENTER);
+        lv_obj_t *trow = lv_obj_create(foot);
+        lv_obj_remove_style_all(trow);
+        lv_obj_set_size(trow, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(trow, LV_FLEX_FLOW_ROW);
+        lv_obj_set_style_pad_column(trow, 2, 0);
+        lv_obj_set_flex_align(trow, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER);
+        lv_obj_clear_flag(trow, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+        /* Widget stores raw report; paint applies shared sensor-cal offsets. */
+        {
+            float t_off = hub_climate_temp_offset_c();
+            int t_show = w->level + (int)(t_off >= 0.0f ? t_off + 0.5f : t_off - 0.5f);
+            int rh_show = w->hue + hub_climate_rh_offset();
+            if (rh_show < 0) {
+                rh_show = 0;
+            }
+            if (rh_show > 100) {
+                rh_show = 100;
+            }
+            snprintf(val, sizeof(val), "%d", t_show);
+            lv_obj_t *deg = mk_lbl(trow, val, p->cool);
+            hub_style_label(deg, p->cool, hub_font_clock());
+            mk_lbl(trow, HUB_UNIT_C, p->cool);
+            lv_obj_t *rrow = lv_obj_create(foot);
+            lv_obj_remove_style_all(rrow);
+            lv_obj_set_size(rrow, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+            lv_obj_set_flex_flow(rrow, LV_FLEX_FLOW_ROW);
+            lv_obj_set_style_pad_column(rrow, 2, 0);
+            lv_obj_set_flex_align(rrow, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER);
+            lv_obj_clear_flag(rrow, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+            snprintf(val, sizeof(val), "%d", rh_show);
+            lv_obj_t *rh = mk_lbl(rrow, val, p->accent);
+            hub_style_label(rh, p->accent, hub_font_clock());
+            mk_lbl(rrow, HUB_UNIT_RH_FULL, p->accent);
+        }
     }
 }
 
-static void layout_grid(lv_obj_t *body, hub_widget_t **ws, int n, int room)
+/**
+ * Cost in half-cells. RGB / multi-EP / clim / curtain need a full row (2);
+ * simple actuators/sensors fit HALF (1).
+ */
+static int widget_unit_cost(hub_widget_t *w, int room)
+{
+    if (!w) {
+        return 1;
+    }
+    if (w->type == HUB_W_RGB || w->type == HUB_W_CLIM || w->type == HUB_W_THERMO ||
+        w->type == HUB_W_CURTAIN || w->type == HUB_W_SHUTTER) {
+        return 2;
+    }
+    int slot = slot_of(room, w);
+    if (slot >= 0) {
+        const app_zigbee_dev_t *zd = multi_ep_for_slot(room, slot);
+        if (zd && zd->ep_count >= 2) {
+            return 2; /* gang chips need full width */
+        }
+    }
+    return 1;
+}
+
+static room_tile_t tile_for_units(int units, int page_n, bool alone)
+{
+    if (units >= 2) {
+        /* Lone full widget on page → largest chrome; else full-width TALL. */
+        return (alone && page_n == 1) ? ROOM_TILE_SINGLE : ROOM_TILE_TALL;
+    }
+    return ROOM_TILE_HALF;
+}
+
+typedef struct {
+    hub_widget_t *w;
+    int units;
+    room_tile_t tile;
+} room_page_item_t;
+
+/** Pack enabled widgets into size-budget pages; return page count. */
+static int room_pack_pages(int room, hub_widget_t **all, int *costs, int n_all, int *page_starts,
+                           int max_pages)
+{
+    if (n_all <= 0 || !page_starts || max_pages < 1) {
+        return 1;
+    }
+    int pages = 0;
+    int i = 0;
+    while (i < n_all && pages < max_pages) {
+        page_starts[pages++] = i;
+        int used = 0;
+        int row_fill = 0; /* 0..2 within current row */
+        while (i < n_all) {
+            int u = costs[i];
+            if (u > 2) {
+                u = 2;
+            }
+            if (u == 2) {
+                /* Full-row widget: close partial row first. */
+                if (row_fill != 0) {
+                    used += (2 - row_fill);
+                    row_fill = 0;
+                }
+                if (used + 2 > ROOM_PAGE_UNITS) {
+                    break; /* next page */
+                }
+                used += 2;
+                i++;
+            } else {
+                if (used + 1 > ROOM_PAGE_UNITS) {
+                    break;
+                }
+                used += 1;
+                row_fill = (row_fill + 1) % 2;
+                i++;
+            }
+        }
+    }
+    if (i < n_all && pages < max_pages) {
+        /* Remainder that didn't fit last open — should not happen if loop correct */
+        page_starts[pages++] = i;
+    }
+    return pages > 0 ? pages : 1;
+}
+
+static int room_collect_all(int room, hub_widget_t **out, int *costs, int max_n)
+{
+    hub_model_t *m = hub_model();
+    int n = 0;
+    for (int i = 0; i < m->widget_count[room] && n < max_n; i++) {
+        hub_widget_t *cw = &m->widgets[room][i];
+        if (room_slot_is_vacant(cw) || !cw->enabled) {
+            continue;
+        }
+        out[n] = cw;
+        costs[n] = widget_unit_cost(cw, room);
+        n++;
+    }
+    return n;
+}
+
+int hub_room_subpage_count(int room)
+{
+    hub_widget_t *all[HUB_WIDGET_MAX];
+    int costs[HUB_WIDGET_MAX];
+    int starts[HUB_WIDGET_MAX];
+    int n = room_collect_all(room, all, costs, HUB_WIDGET_MAX);
+    if (n <= 0) {
+        return 1;
+    }
+    return room_pack_pages(room, all, costs, n, starts, HUB_WIDGET_MAX);
+}
+
+static lv_obj_t *layout_mk_row(lv_obj_t *col)
+{
+    lv_obj_t *row = lv_obj_create(col);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_width(row, LV_PCT(100));
+    lv_obj_set_flex_grow(row, 1);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(row, ROOM_GRID_GAP_COL, 0);
+    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+    return row;
+}
+
+static lv_obj_t *layout_mk_cell(lv_obj_t *row)
+{
+    lv_obj_t *cell = lv_obj_create(row);
+    lv_obj_remove_style_all(cell);
+    lv_obj_set_height(cell, LV_PCT(100));
+    lv_obj_set_flex_grow(cell, 1);
+    return cell;
+}
+
+/** Layout one page from packed items (full-row + half pairs). */
+static void layout_page_items(lv_obj_t *body, room_page_item_t *items, int n, int room)
 {
     if (n <= 0) {
         return;
     }
-    lv_obj_t *grid = lv_obj_create(body);
-    lv_obj_remove_style_all(grid);
-    lv_obj_set_width(grid, LV_PCT(100));
-    lv_obj_set_flex_grow(grid, 1);
-    lv_obj_set_layout(grid, LV_LAYOUT_GRID);
-    lv_obj_set_style_pad_row(grid, ROOM_GRID_GAP_ROW, 0);
-    lv_obj_set_style_pad_column(grid, ROOM_GRID_GAP_COL, 0);
-    lv_obj_clear_flag(grid, LV_OBJ_FLAG_SCROLLABLE);
+    /* Classic grids when every item is HALF and n fits legacy patterns. */
+    bool all_half = true;
+    for (int i = 0; i < n; i++) {
+        if (items[i].units >= 2) {
+            all_half = false;
+            break;
+        }
+    }
+    if (all_half && n >= 1 && n <= 6) {
+        hub_widget_t *ws[PAGE_SIZE];
+        for (int i = 0; i < n; i++) {
+            ws[i] = items[i].w;
+        }
+        lv_obj_t *grid = lv_obj_create(body);
+        lv_obj_remove_style_all(grid);
+        lv_obj_set_width(grid, LV_PCT(100));
+        lv_obj_set_flex_grow(grid, 1);
+        lv_obj_set_layout(grid, LV_LAYOUT_GRID);
+        lv_obj_set_style_pad_row(grid, ROOM_GRID_GAP_ROW, 0);
+        lv_obj_set_style_pad_column(grid, ROOM_GRID_GAP_COL, 0);
+        lv_obj_clear_flag(grid, LV_OBJ_FLAG_SCROLLABLE);
 
-    static lv_coord_t c1[] = { LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST };
-    static lv_coord_t c2[] = { LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST };
-    static lv_coord_t r1[] = { LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST };
-    static lv_coord_t r2[] = { LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST };
-    static lv_coord_t r3[] = { LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST };
+        static lv_coord_t c1[] = { LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST };
+        static lv_coord_t c2[] = { LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST };
+        static lv_coord_t r1[] = { LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST };
+        static lv_coord_t r2[] = { LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST };
+        static lv_coord_t r3[] = { LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST };
 
-    if (n == 1) {
-        lv_obj_set_grid_dsc_array(grid, c1, r1);
-        lv_obj_t *cell = lv_obj_create(grid);
-        lv_obj_remove_style_all(cell);
-        lv_obj_set_grid_cell(cell, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
-        paint_widget(cell, ws[0], room, tile_for_slot(1, 0));
-    } else if (n == 2) {
-        lv_obj_set_grid_dsc_array(grid, c1, r2);
-        for (int i = 0; i < 2; i++) {
+        if (n == 1) {
+            lv_obj_set_grid_dsc_array(grid, c1, r1);
             lv_obj_t *cell = lv_obj_create(grid);
             lv_obj_remove_style_all(cell);
-            lv_obj_set_grid_cell(cell, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, i, 1);
-            paint_widget(cell, ws[i], room, tile_for_slot(2, i));
+            lv_obj_set_grid_cell(cell, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, 0, 1);
+            paint_widget(cell, ws[0], room, ROOM_TILE_SINGLE);
+        } else if (n == 2) {
+            lv_obj_set_grid_dsc_array(grid, c1, r2);
+            for (int i = 0; i < 2; i++) {
+                lv_obj_t *cell = lv_obj_create(grid);
+                lv_obj_remove_style_all(cell);
+                lv_obj_set_grid_cell(cell, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, i, 1);
+                paint_widget(cell, ws[i], room, ROOM_TILE_TALL);
+            }
+        } else if (n == 3) {
+            lv_obj_set_grid_dsc_array(grid, c1, r3);
+            for (int i = 0; i < 3; i++) {
+                lv_obj_t *cell = lv_obj_create(grid);
+                lv_obj_remove_style_all(cell);
+                lv_obj_set_grid_cell(cell, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, i, 1);
+                paint_widget(cell, ws[i], room, ROOM_TILE_TALL);
+            }
+        } else if (n == 4) {
+            lv_obj_set_grid_dsc_array(grid, c2, r2);
+            for (int i = 0; i < 4; i++) {
+                lv_obj_t *cell = lv_obj_create(grid);
+                lv_obj_remove_style_all(cell);
+                lv_obj_set_grid_cell(cell, LV_GRID_ALIGN_STRETCH, i % 2, 1, LV_GRID_ALIGN_STRETCH,
+                                     i / 2, 1);
+                paint_widget(cell, ws[i], room, ROOM_TILE_HALF);
+            }
+        } else if (n == 5) {
+            lv_obj_set_grid_dsc_array(grid, c2, r3);
+            lv_obj_t *top = lv_obj_create(grid);
+            lv_obj_remove_style_all(top);
+            lv_obj_set_grid_cell(top, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 0, 1);
+            paint_widget(top, ws[0], room, ROOM_TILE_WIDE);
+            for (int i = 1; i < 5; i++) {
+                lv_obj_t *cell = lv_obj_create(grid);
+                lv_obj_remove_style_all(cell);
+                int col = (i - 1) % 2;
+                int row = 1 + (i - 1) / 2;
+                lv_obj_set_grid_cell(cell, LV_GRID_ALIGN_STRETCH, col, 1, LV_GRID_ALIGN_STRETCH, row,
+                                     1);
+                paint_widget(cell, ws[i], room, ROOM_TILE_HALF);
+            }
+        } else {
+            lv_obj_set_grid_dsc_array(grid, c2, r3);
+            for (int i = 0; i < 6; i++) {
+                lv_obj_t *cell = lv_obj_create(grid);
+                lv_obj_remove_style_all(cell);
+                lv_obj_set_grid_cell(cell, LV_GRID_ALIGN_STRETCH, i % 2, 1, LV_GRID_ALIGN_STRETCH,
+                                     i / 2, 1);
+                paint_widget(cell, ws[i], room, ROOM_TILE_HALF);
+            }
         }
-    } else if (n == 3) {
-        lv_obj_set_grid_dsc_array(grid, c1, r3);
-        for (int i = 0; i < 3; i++) {
-            lv_obj_t *cell = lv_obj_create(grid);
-            lv_obj_remove_style_all(cell);
-            lv_obj_set_grid_cell(cell, LV_GRID_ALIGN_STRETCH, 0, 1, LV_GRID_ALIGN_STRETCH, i, 1);
-            paint_widget(cell, ws[i], room, tile_for_slot(3, i));
-        }
-    } else if (n == 4) {
-        lv_obj_set_grid_dsc_array(grid, c2, r2);
-        for (int i = 0; i < 4; i++) {
-            lv_obj_t *cell = lv_obj_create(grid);
-            lv_obj_remove_style_all(cell);
-            lv_obj_set_grid_cell(cell, LV_GRID_ALIGN_STRETCH, i % 2, 1, LV_GRID_ALIGN_STRETCH, i / 2, 1);
-            paint_widget(cell, ws[i], room, tile_for_slot(4, i));
-        }
-    } else if (n == 5) {
-        /* Smart Five: top WIDE span + 2×2 HALF */
-        lv_obj_set_grid_dsc_array(grid, c2, r3);
-        lv_obj_t *top = lv_obj_create(grid);
-        lv_obj_remove_style_all(top);
-        lv_obj_set_grid_cell(top, LV_GRID_ALIGN_STRETCH, 0, 2, LV_GRID_ALIGN_STRETCH, 0, 1);
-        paint_widget(top, ws[0], room, tile_for_slot(5, 0));
-        for (int i = 1; i < 5; i++) {
-            lv_obj_t *cell = lv_obj_create(grid);
-            lv_obj_remove_style_all(cell);
-            int col = (i - 1) % 2;
-            int row = 1 + (i - 1) / 2;
-            lv_obj_set_grid_cell(cell, LV_GRID_ALIGN_STRETCH, col, 1, LV_GRID_ALIGN_STRETCH, row, 1);
-            paint_widget(cell, ws[i], room, tile_for_slot(5, i));
-        }
-    } else {
-        lv_obj_set_grid_dsc_array(grid, c2, r3);
-        for (int i = 0; i < 6; i++) {
-            lv_obj_t *cell = lv_obj_create(grid);
-            lv_obj_remove_style_all(cell);
-            lv_obj_set_grid_cell(cell, LV_GRID_ALIGN_STRETCH, i % 2, 1, LV_GRID_ALIGN_STRETCH, i / 2, 1);
-            paint_widget(cell, ws[i], room, tile_for_slot(6, i));
+        return;
+    }
+
+    /* Mixed denseness: full-width rows + half pairs, max 3 rows. */
+    lv_obj_t *col = lv_obj_create(body);
+    lv_obj_remove_style_all(col);
+    lv_obj_set_width(col, LV_PCT(100));
+    lv_obj_set_flex_grow(col, 1);
+    lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(col, ROOM_GRID_GAP_ROW, 0);
+    lv_obj_clear_flag(col, LV_OBJ_FLAG_SCROLLABLE);
+
+    int i = 0;
+    while (i < n) {
+        if (items[i].units >= 2) {
+            lv_obj_t *row = layout_mk_row(col);
+            lv_obj_t *cell = layout_mk_cell(row);
+            paint_widget(cell, items[i].w, room, items[i].tile);
+            i++;
+        } else if (i + 1 < n && items[i + 1].units < 2) {
+            lv_obj_t *row = layout_mk_row(col);
+            lv_obj_t *c0 = layout_mk_cell(row);
+            lv_obj_t *c1 = layout_mk_cell(row);
+            paint_widget(c0, items[i].w, room, ROOM_TILE_HALF);
+            paint_widget(c1, items[i + 1].w, room, ROOM_TILE_HALF);
+            i += 2;
+        } else {
+            lv_obj_t *row = layout_mk_row(col);
+            lv_obj_t *cell = layout_mk_cell(row);
+            paint_widget(cell, items[i].w, room, ROOM_TILE_TALL);
+            i++;
         }
     }
 }
@@ -1344,14 +1969,47 @@ void hub_toast_present(lv_obj_t *parent)
     lv_obj_del_delayed(toast, 2200);
 }
 
+static void go_zb_join_cb(lv_event_t *e)
+{
+    (void)e;
+    hub_ui_go(HUB_ROUTE_GATEWAY);
+}
+
 void hub_build_room_page(lv_obj_t *parent)
 {
     s_ud_n = 0;
     const hub_palette_t *p = hub_palette();
     hub_model_t *m = hub_model();
+
+    /* Hide empty rooms: clamp to a room that has devices */
+    if (!hub_model_room_has_devices(m->room_idx)) {
+        int first = hub_model_first_room_with_devices();
+        if (first >= 0) {
+            hub_model_set_room(first);
+        }
+    }
+
     int room = m->room_idx;
     int enabled = hub_model_enabled_widget_count(room);
-    int pages = enabled > 0 ? (enabled + PAGE_SIZE - 1) / PAGE_SIZE : 1;
+    int vis[HUB_ROOM_COUNT];
+    int vis_n = hub_model_visible_rooms(vis);
+
+    if (vis_n == 0) {
+        lv_obj_t *shell = hub_shell_create(parent, hub_tr("房间", "Rooms"), true);
+        lv_obj_t *body = hub_shell_body(shell);
+        mk_lbl(body, hub_tr("暂无已配置设备", "No configured devices"), p->t3);
+        lv_obj_t *add = lv_btn_create(body);
+        lv_obj_remove_style_all(add);
+        style_card(add, true);
+        lv_obj_set_width(add, LV_PCT(100));
+        lv_obj_set_height(add, 48);
+        lv_obj_add_event_cb(add, go_zb_join_cb, LV_EVENT_CLICKED, NULL);
+        mk_lbl(add, hub_tr("去 Zigbee 组网", "Zigbee join"), p->ink_on);
+        lv_obj_center(lv_obj_get_child(add, 0));
+        return;
+    }
+
+    int pages = hub_room_subpage_count(room);
     if (m->room_subpage >= pages) {
         m->room_subpage = pages - 1;
     }
@@ -1369,7 +2027,7 @@ void hub_build_room_page(lv_obj_t *parent)
     }
     lv_obj_t *shell = hub_shell_create(parent, title, true);
     lv_obj_t *body = hub_shell_body(shell);
-    hub_shell_set_dots(shell, multi ? pages : 4, multi ? m->room_subpage : 1);
+    hub_shell_set_dots(shell, multi ? pages : (vis_n > 0 ? vis_n : 1), multi ? m->room_subpage : 0);
     /* Reclaim ~8–10px for the widget grid (less bottom chrome). */
     lv_obj_set_style_pad_bottom(body, 6, 0);
     {
@@ -1379,7 +2037,7 @@ void hub_build_room_page(lv_obj_t *parent)
         }
     }
 
-    /* room tabs + edit */
+    /* room tabs: only rooms with devices */
     bool zen = p->name && strcmp(p->name, "zen") == 0;
     lv_obj_t *tabs = lv_obj_create(body);
     lv_obj_remove_style_all(tabs);
@@ -1387,7 +2045,8 @@ void hub_build_room_page(lv_obj_t *parent)
     lv_obj_set_height(tabs, 36);
     lv_obj_set_flex_flow(tabs, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(tabs, 4, 0);
-    for (int i = 0; i < HUB_ROOM_COUNT; i++) {
+    for (int vi = 0; vi < vis_n; vi++) {
+        int i = vis[vi];
         lv_obj_t *t = lv_btn_create(tabs);
         lv_obj_remove_style_all(t);
         if (zen) {
@@ -1429,9 +2088,39 @@ void hub_build_room_page(lv_obj_t *parent)
     }
     lv_obj_set_width(ed, 56);
     lv_obj_set_height(ed, LV_PCT(100));
-    lv_obj_add_event_cb(ed, go_edit_cb, LV_EVENT_CLICKED, NULL);
-    mk_lbl(ed, hub_tr("编辑", "Edit"), p->accent);
+    lv_obj_add_event_cb(ed, go_zb_join_cb, LV_EVENT_CLICKED, NULL);
+    mk_lbl(ed, hub_tr("组网", "Join"), p->accent);
     lv_obj_center(lv_obj_get_child(ed, 0));
+
+    /* Room-level Zigbee: all controllable devices in this room */
+    {
+        lv_obj_t *bar = lv_obj_create(body);
+        lv_obj_remove_style_all(bar);
+        lv_obj_set_width(bar, LV_PCT(100));
+        lv_obj_set_height(bar, 36);
+        lv_obj_set_flex_flow(bar, LV_FLEX_FLOW_ROW);
+        lv_obj_set_style_pad_column(bar, 8, 0);
+        lv_obj_set_flex_align(bar, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+        lv_obj_t *onb = lv_btn_create(bar);
+        lv_obj_remove_style_all(onb);
+        style_card(onb, true);
+        lv_obj_set_style_bg_color(onb, p->accent, 0);
+        lv_obj_set_height(onb, LV_PCT(100));
+        lv_obj_set_flex_grow(onb, 1);
+        lv_obj_add_event_cb(onb, room_all_on_cb, LV_EVENT_CLICKED, NULL);
+        mk_lbl(onb, hub_tr("房间全开", "Room ON"), p->ink_on);
+        lv_obj_center(lv_obj_get_child(onb, 0));
+
+        lv_obj_t *offb = lv_btn_create(bar);
+        lv_obj_remove_style_all(offb);
+        style_card(offb, false);
+        lv_obj_set_height(offb, LV_PCT(100));
+        lv_obj_set_flex_grow(offb, 1);
+        lv_obj_add_event_cb(offb, room_all_off_cb, LV_EVENT_CLICKED, NULL);
+        mk_lbl(offb, hub_tr("房间全关", "Room OFF"), p->accent);
+        lv_obj_center(lv_obj_get_child(offb, 0));
+    }
 
     if (enabled == 0) {
         mk_lbl(body, hub_tr("暂无控件", "No widgets"), p->t3);
@@ -1446,39 +2135,29 @@ void hub_build_room_page(lv_obj_t *parent)
         return;
     }
 
-    /* collect page widgets, clim/thermo first when n==5 */
-    hub_widget_t *page_ws[PAGE_SIZE];
-    int page_n = 0;
-    int start = m->room_subpage * PAGE_SIZE;
-    int seen = 0;
-    for (int i = 0; i < m->widget_count[room] && page_n < PAGE_SIZE; i++) {
-        hub_widget_t *cw = &m->widgets[room][i];
-        /* Room page: only non-vacant + shown slots (fixed-12 model). */
-        if (room_slot_is_vacant(cw) || !cw->enabled) {
-            continue;
-        }
-        if (seen++ < start) {
-            continue;
-        }
-        page_ws[page_n++] = cw;
+    /* Size-budget page: FULL(2) widgets own a row; HALF(1) pair; overflow → next page. */
+    hub_widget_t *all[HUB_WIDGET_MAX];
+    int costs[HUB_WIDGET_MAX];
+    int starts[HUB_WIDGET_MAX];
+    int n_all = room_collect_all(room, all, costs, HUB_WIDGET_MAX);
+    int n_pages = room_pack_pages(room, all, costs, n_all, starts, HUB_WIDGET_MAX);
+    if (m->room_subpage >= n_pages) {
+        m->room_subpage = n_pages > 0 ? n_pages - 1 : 0;
     }
-    if (page_n == 5) {
-        hub_widget_t *ordered[5];
-        int o = 0;
-        for (int i = 0; i < 5; i++) {
-            if (page_ws[i]->type == HUB_W_CLIM || page_ws[i]->type == HUB_W_THERMO) {
-                ordered[o++] = page_ws[i];
-            }
-        }
-        for (int i = 0; i < 5; i++) {
-            if (page_ws[i]->type != HUB_W_CLIM && page_ws[i]->type != HUB_W_THERMO) {
-                ordered[o++] = page_ws[i];
-            }
-        }
-        memcpy(page_ws, ordered, sizeof(ordered));
-    }
+    int page_i = m->room_subpage;
+    int begin = (page_i < n_pages) ? starts[page_i] : 0;
+    int end = (page_i + 1 < n_pages) ? starts[page_i + 1] : n_all;
 
-    layout_grid(body, page_ws, page_n, room);
+    room_page_item_t items[PAGE_SIZE];
+    int page_n = 0;
+    for (int i = begin; i < end && page_n < PAGE_SIZE; i++) {
+        items[page_n].w = all[i];
+        items[page_n].units = costs[i];
+        items[page_n].tile =
+            tile_for_units(costs[i], end - begin, (end - begin) == 1);
+        page_n++;
+    }
+    layout_page_items(body, items, page_n, room);
 
     /* Floating ◀ ▶ mid-left / mid-right — no layout squeeze on widgets */
     if (multi) {

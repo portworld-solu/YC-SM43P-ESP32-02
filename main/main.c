@@ -34,10 +34,11 @@
 #include "app_beep.h"
 #include "app_coexist.h"
 #include "app_modbus_map.h"
+#include "app_zigbee_map.h"
+#include "app_bus_bridge.h"
 #if defined(CONFIG_APP_ENABLE_RS485) && CONFIG_APP_ENABLE_RS485
 #include "app_rs485.h"
 #include "app_rs485_bench.h"
-#include "app_bus_bridge.h"
 #endif
 
 static lv_timer_t *s_refr_timer_paused;
@@ -45,7 +46,8 @@ static esp_task_wdt_config_t s_wdt_cfg_saved;
 static bool s_wdt_cfg_saved_valid;
 
 #if defined(CONFIG_APP_ENABLE_ZIGBEE) && CONFIG_APP_ENABLE_ZIGBEE && \
-    defined(CONFIG_APP_ENABLE_RS485) && CONFIG_APP_ENABLE_RS485
+    defined(CONFIG_APP_ENABLE_RS485) && CONFIG_APP_ENABLE_RS485 && \
+    !(defined(CONFIG_APP_ENABLE_ZIGBEE_GW) && CONFIG_APP_ENABLE_ZIGBEE_GW)
 static void app_on_uart0_route(board_uart0_route_t route, void *user)
 {
     (void)user;
@@ -86,6 +88,21 @@ static void app_lvgl_first_refr_then_backlight(void *user_data)
         s_wdt_cfg_saved_valid = false;
     }
 }
+
+#if defined(CONFIG_APP_ENABLE_ZIGBEE_GW) && CONFIG_APP_ENABLE_ZIGBEE_GW
+/** Offload ASH/EZSP + scene NVS off app_main (stack-overflow prone after UI/ETH). */
+static void zb_boot_task(void *arg)
+{
+    (void)arg;
+    esp_err_t br_err = app_bus_bridge_start();
+    if (br_err != ESP_OK && br_err != ESP_ERR_NOT_SUPPORTED) {
+        ESP_LOGW("app", "app_bus_bridge_start: %s", esp_err_to_name(br_err));
+    } else {
+        ESP_LOGI("app", "Zigbee bridge boot task done");
+    }
+    vTaskDelete(NULL);
+}
+#endif
 
 static void app_wdt_relax_for_lvgl_init(void)
 {
@@ -164,13 +181,23 @@ void app_main(void)
 #endif
 
 #if defined(CONFIG_APP_ENABLE_ZIGBEE) && CONFIG_APP_ENABLE_ZIGBEE
-    /* Default UART0 to RS485 path; Zigbee claim switches mux + powers RF. */
+#if defined(CONFIG_APP_ENABLE_ZIGBEE_GW) && CONFIG_APP_ENABLE_ZIGBEE_GW
+    /* Product: UART0 permanently on Zigbee coordinator. */
+    {
+        esp_err_t mux_err = board_uart0_claim_zigbee();
+        if (mux_err != ESP_OK) {
+            ESP_LOGW("app", "board_uart0_claim_zigbee: %s", esp_err_to_name(mux_err));
+        }
+    }
+#else
+    /* Bench / dual-mode: default RS485; Zigbee claim switches mux + powers RF. */
     {
         esp_err_t mux_err = board_uart0_claim_rs485();
         if (mux_err != ESP_OK) {
             ESP_LOGW("app", "board_uart0_claim_rs485: %s", esp_err_to_name(mux_err));
         }
     }
+#endif
 #endif
 
 #if defined(CONFIG_APP_ENABLE_ALS) && CONFIG_APP_ENABLE_ALS
@@ -183,7 +210,8 @@ void app_main(void)
 #endif
 
 #if defined(CONFIG_APP_ENABLE_RS485) && CONFIG_APP_ENABLE_RS485 && \
-    defined(CONFIG_APP_RS485_AUTO_INIT) && CONFIG_APP_RS485_AUTO_INIT
+    defined(CONFIG_APP_RS485_AUTO_INIT) && CONFIG_APP_RS485_AUTO_INIT && \
+    !(defined(CONFIG_APP_ENABLE_ZIGBEE_GW) && CONFIG_APP_ENABLE_ZIGBEE_GW)
     {
         esp_err_t rs_err = app_rs485_init(NULL);
         if (rs_err != ESP_OK) {
@@ -226,6 +254,22 @@ void app_main(void)
 
     gui_task_init();
     ui_bg_task_init();
+#if defined(CONFIG_APP_ENABLE_ZIGBEE_GW) && CONFIG_APP_ENABLE_ZIGBEE_GW
+    /* Map only on main (UI needs widgets). Heavy UART/ASH/scene NVS → zb_boot task
+     * — app_main stack was overflowing during gw_start after UI/ETH init. */
+    (void)app_zigbee_map_init();
+    {
+        /* ESP-IDF stack depth is BYTES. gw_start/ASH path is deep — keep headroom. */
+        BaseType_t ok = xTaskCreatePinnedToCore(zb_boot_task, "zb_boot", 24576, NULL, 5, NULL, 0);
+        if (ok != pdPASS) {
+            ESP_LOGW("app", "zb_boot task create failed — starting bridge inline");
+            esp_err_t br_err = app_bus_bridge_start();
+            if (br_err != ESP_OK && br_err != ESP_ERR_NOT_SUPPORTED) {
+                ESP_LOGW("app", "app_bus_bridge_start: %s", esp_err_to_name(br_err));
+            }
+        }
+    }
+#else
     (void)app_modbus_map_init();
 #if defined(CONFIG_APP_ENABLE_RS485) && CONFIG_APP_ENABLE_RS485
     {
@@ -233,9 +277,9 @@ void app_main(void)
         if (br_err != ESP_OK && br_err != ESP_ERR_NOT_SUPPORTED) {
             ESP_LOGW("app", "app_bus_bridge_start: %s", esp_err_to_name(br_err));
         }
-        /* Quiet logs + disable background poll when CONFIG_APP_RS485_BENCH_MODE */
         app_rs485_bench_apply();
     }
+#endif
 #endif
     (void)app_health_monitor_start();
     if (wifi_management_user_enabled()) {

@@ -1,22 +1,19 @@
-# Agent notes — YC-S3-02 Neutral SDK
+# Agent notes — YC-S3-02 Zigbee Gateway SDK
 
-This tree is a **standalone** open-source ESP-IDF Hub SDK for **YC-S3-02**.  
-Public GitHub: https://github.com/portworld-solu/SM-43P-ESP32-S3-02  
-Branches: `main` (this Hub SDK), `product/zb-gw`, `product/efc` — see [docs/BRANCHES.md](docs/BRANCHES.md).  
-(Zigbee UART mux, ALS/IR, CH390 CS=GPIO6 / INT@P0.5).
+Standalone product fork of `../customer_sdk_yc_s3_02/`. Do **not** merge Zigbee-gateway defaults back into the neutral SDK.
 
-Do **not** push this tree to `YC-SM43P-ESP32-S3` (first-gen board).
+Read: [docs/PRODUCT_ZB_GW_OVERVIEW.md](docs/PRODUCT_ZB_GW_OVERVIEW.md) (vs 中性差异), [docs/ZIGBEE_GUIDE.md](docs/ZIGBEE_GUIDE.md), [docs/ANALYSIS_OPTIMIZATION.md](docs/ANALYSIS_OPTIMIZATION.md), [docs/DEV_API.md](docs/DEV_API.md).
 
-Do **not** merge board defaults back into `../customer_sdk/` (old SM43P pins).
+**Rules:**
 
-Read:
-
-- [docs/ANALYSIS_OPTIMIZATION.md](docs/ANALYSIS_OPTIMIZATION.md)
-- [docs/BOARD_YC_S3_02_ADAPT.md](docs/BOARD_YC_S3_02_ADAPT.md)
-- [docs/BOARD_PINOUT.md](docs/BOARD_PINOUT.md)
-- [main/STRUCTURE.md](main/STRUCTURE.md)
-
-APIs: `#include "app_api.h"` / `board_api.h` — see [docs/DEV_API.md](docs/DEV_API.md).  
-Also: `board_als.h`, `board_uart_mux.h`, `board_zigbee.h`, `board_rtc.h`, `board_eth.h`, `app_board_test.h`, `hub_model.h`.
-
-**Rules:** no blocking RS485/Modbus/ALS I2C inside LVGL callbacks; UART0 RS485↔Zigbee mutually exclusive (`app_rs485_set_suspended` on mux change).
+- No blocking Zigbee UART I/O inside LVGL callbacks (`app_bus_bridge_*` / timers only).
+- UART0 is Zigbee-only (`CONFIG_APP_ENABLE_ZIGBEE_GW=y`).
+- Host protocol is **auto-detected**: board NCP speaks **ASH/EZSP** after reset (`app_zigbee_ash.*`); Zhiyi `0xFE` (`app_zigbee_gw_proto.h` / `app_zigbee_gw_frame.*`) if that firmware is present. Do not assume FE-only.
+- Room UI shows only rooms with bound devices; widgets come from `app_zigbee_map_rebuild_model`.
+- Join close is **one-shot** (`s_join_close_done`); never loop `Mgmt_Permit_Joining(0)` — it storms the air and causes ZCL timeouts.
+- Join window: do not rewind ASH `frm_tx` on stale ACKs; soft-resync only after repeated timeouts, and always re-apply config/endpoint + `networkInit` before declaring the net lost.
+- On spurious `NETWORK_CLOSED` while the host window is open → re-permit for remaining time.
+- Host device table is NVS-backed (`zb_gw/devs`); do not leave/reform a live net just because RAM table is empty.
+- Coex during join: pause Wi-Fi scan only — do not `esp_wifi_stop`.
+- Multi-EP devices: one card / one room widget (`endpoint=0`) with per-gang controls; RGB lights use `HUB_W_RGB` (on + level + color).
+- Sensors: `HUB_W_CONTACT` / `HUB_W_MOTION` / `HUB_W_ENV` are report-only (`APP_ZB_ENC_SENSOR`); parse IAS Zone / Temp 0x0402 / RH 0x0405 / Occupancy 0x0406 — do not poll OnOff for them.

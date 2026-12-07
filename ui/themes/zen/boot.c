@@ -16,6 +16,7 @@ void hub_theme_build(lv_obj_t *parent, hub_route_t route)
     case HUB_ROUTE_ROOM_MB_EDIT: hub_build_room_mb_edit(parent); break;
     case HUB_ROUTE_APPLIANCES: hub_build_appliances(parent); break;
     case HUB_ROUTE_SCENES: hub_build_scenes(parent); break;
+    case HUB_ROUTE_SCENE_EDIT: hub_build_scene_edit(parent); break;
     case HUB_ROUTE_ENERGY: hub_build_energy(parent); break;
     case HUB_ROUTE_GATEWAY: hub_build_gateway(parent); break;
     case HUB_ROUTE_SETTINGS: hub_build_settings(parent); break;

@@ -129,7 +129,12 @@ esp_err_t app_board_test_run(app_board_test_id_t id, app_board_test_result_t *ou
     case APP_BOARD_TEST_ZIGBEE: {
 #if CONFIG_APP_ENABLE_ZIGBEE
         board_zigbee_probe_result_t zb = {0};
+#if defined(CONFIG_APP_ENABLE_ZIGBEE_GW) && CONFIG_APP_ENABLE_ZIGBEE_GW
+        /* Product Zigbee gateway: do not flip UART0 back to RS485 after probe. */
+        esp_err_t err = board_zigbee_probe(&zb, true);
+#else
         esp_err_t err = board_zigbee_probe(&zb, false);
+#endif
         fill(out, id, zb.at_ok ? APP_BOARD_TEST_PASS : (err == ESP_OK ? APP_BOARD_TEST_WARN : APP_BOARD_TEST_FAIL),
              err, "%s", zb.hint[0] ? zb.hint : esp_err_to_name(err));
         return err;

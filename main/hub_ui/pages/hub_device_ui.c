@@ -7,9 +7,17 @@
 #include "hub_icons.h"
 
 #include "wifi_management.h"
+#include "wifi_ha_mqtt_client.h"
 #include "withthewind_board_lvgl_init.h"
 #include "board_ethernet_ch390.h"
 #include "hub_i18n.h"
+#include "app_features.h"
+#include "app_zigbee_gw.h"
+#include "sdkconfig.h"
+
+#if defined(CONFIG_APP_ENABLE_RS485) && CONFIG_APP_ENABLE_RS485
+#include "app_rs485.h"
+#endif
 
 #include "esp_netif.h"
 #include "esp_wifi.h"
@@ -61,6 +69,27 @@ void hub_wifi_sync_model(void)
     bool wifi_ok = wifi_management_is_connected();
     m->protos[3].ok = wifi_ok;
     m->protos[3].health = wifi_ok ? 95 : (wifi_management_start_failed() ? 0 : (wifi_up ? 40 : 12));
+
+#if APP_FEATURE_HA_MQTT || APP_FEATURE_MQTT
+    bool mqtt_on = false;
+#if APP_FEATURE_HA_MQTT
+    mqtt_on = wifi_ha_mqtt_client_is_started();
+#endif
+    m->protos[0].ok = mqtt_on;
+    m->protos[0].health = mqtt_on ? 98 : (wifi_ha_mqtt_client_user_enabled() ? 40 : 12);
+#else
+    m->protos[0].ok = false;
+    m->protos[0].health = 0;
+#endif
+
+    bool zb_ok = app_zigbee_gw_is_ready() && app_zigbee_gw_link_ok();
+    m->protos[2].ok = zb_ok;
+    m->protos[2].health = zb_ok ? 88 : (app_zigbee_gw_is_ready() ? 40 : 12);
+
+#if defined(CONFIG_APP_ENABLE_RS485) && CONFIG_APP_ENABLE_RS485
+    /* Prefer dedicated rs485 slot if model ever remaps; ZCL slot stays ZCL. */
+    (void)app_rs485_is_ready();
+#endif
 }
 
 static void load_brightness(void)

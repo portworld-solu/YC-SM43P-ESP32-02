@@ -7,8 +7,6 @@
 #include "hub_icons.h"
 #include "hub_i18n.h"
 #include "app_ui.h"
-#include "hub_climate_offset.h"
-
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
@@ -109,31 +107,21 @@ void build_home(lv_obj_t *parent)
     lv_obj_align(rn, LV_ALIGN_LEFT_MID, 0, 4);
 
     char sub[96];
-    const bool clim_ok = hub_climate_ui_available();
-    if (d->ac_on && clim_ok) {
+    if (d->ac_on) {
         snprintf(sub, sizeof(sub),
-                 hub_tr("%s · 设定%d° · 室内%.1f°/%d%%", "%s · Set %d° · Indoor %.1f°/%d%%"),
-                 on ? hub_tr("运行中", "Active") : hub_tr("静音", "Quiet"), d->ac_sp,
-                 (double)hub_climate_display_temp_c(), hub_climate_display_rh());
-    } else if (d->ac_on) {
-        snprintf(sub, sizeof(sub), hub_tr("%s · 设定%d° · 室内--°/--%%", "%s · Set %d° · Indoor --/--"),
+                 hub_tr("%s · 设定%d°", "%s · Set %d°"),
                  on ? hub_tr("运行中", "Active") : hub_tr("静音", "Quiet"), d->ac_sp);
-    } else if (clim_ok) {
-        snprintf(sub, sizeof(sub),
-                 hub_tr("%s · 室内%.1f°/%d%% · 点此校准", "%s · Indoor %.1f°/%d%% · tap to cal"),
-                 on ? hub_tr("运行中", "Active") : hub_tr("静音", "Quiet"),
-                 (double)hub_climate_display_temp_c(), hub_climate_display_rh());
     } else {
-        snprintf(sub, sizeof(sub), hub_tr("%s · 室内--°/--%% · 点此校准", "%s · Indoor --/-- · tap to cal"),
+        snprintf(sub, sizeof(sub), "%s",
                  on ? hub_tr("运行中", "Active") : hub_tr("静音", "Quiet"));
     }
-    lv_obj_t *clim_hit = lv_btn_create(focus);
-    lv_obj_remove_style_all(clim_hit);
-    lv_obj_set_width(clim_hit, LV_PCT(100));
-    lv_obj_set_height(clim_hit, 28);
-    lv_obj_align(clim_hit, LV_ALIGN_BOTTOM_LEFT, 0, 0);
-    lv_obj_add_event_cb(clim_hit, go_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)HUB_ROUTE_SENSOR_CAL);
-    lv_obj_t *sl = lv_label_create(clim_hit);
+    lv_obj_t *sub_hit = lv_btn_create(focus);
+    lv_obj_remove_style_all(sub_hit);
+    lv_obj_set_width(sub_hit, LV_PCT(100));
+    lv_obj_set_height(sub_hit, 28);
+    lv_obj_align(sub_hit, LV_ALIGN_BOTTOM_LEFT, 0, 0);
+    lv_obj_add_event_cb(sub_hit, room_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)0);
+    lv_obj_t *sl = lv_label_create(sub_hit);
     lv_label_set_text(sl, sub);
     hub_style_label(sl, p->t2, hub_font());
     lv_obj_align(sl, LV_ALIGN_LEFT_MID, 0, 0);

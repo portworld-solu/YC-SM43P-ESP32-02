@@ -155,10 +155,12 @@ static esp_err_t board_io_expander_configure_pins(void)
 
     /* Group control lines by idle level so all idle states are applied in just
      * two writes. SDA/SCL are intentionally left to the 3-wire SPI driver. */
+    /* ZY_PA00 idle HIGH: do not strap module boot pin low across reset. */
     uint32_t high_pins = BOARD_IO_EXP_LCD_CS | BOARD_IO_EXP_CH390_RST |
-                         BOARD_IO_EXP_LCD_RST | BOARD_IO_EXP_TP_RST | BOARD_IO_EXP_ZY_RST;
-    /* GPIO_SW low → RS485 (NO); RF power off until Zigbee test. */
-    uint32_t low_pins = BOARD_IO_EXP_GPIO_SW | BOARD_IO_EXP_RF_PWREN | BOARD_IO_EXP_ZY_PA00;
+                         BOARD_IO_EXP_LCD_RST | BOARD_IO_EXP_TP_RST | BOARD_IO_EXP_ZY_RST |
+                         BOARD_IO_EXP_ZY_PA00;
+    /* GPIO_SW low → RS485 (NO); RF power off until Zigbee claim. */
+    uint32_t low_pins = BOARD_IO_EXP_GPIO_SW | BOARD_IO_EXP_RF_PWREN;
 
 #if CONFIG_BOARD_BACKLIGHT_VIA_IO_EXPANDER
 #if CONFIG_BOARD_BACKLIGHT_ACTIVE_HIGH
@@ -746,8 +748,10 @@ esp_err_t board_io_expander_zigbee_reset_pulse(void)
     return ESP_ERR_NOT_SUPPORTED;
 #else
     ESP_RETURN_ON_FALSE(s_io_expander != NULL, ESP_ERR_INVALID_STATE, TAG, "not init");
+    /* Keep PA00 high across nRST so the module leaves strap/boot cleanly. */
+    (void)esp_io_expander_set_level(s_io_expander, BOARD_IO_EXP_ZY_PA00, 1);
     ESP_RETURN_ON_ERROR(esp_io_expander_set_level(s_io_expander, BOARD_IO_EXP_ZY_RST, 0), TAG, "zy rst assert");
-    vTaskDelay(pdMS_TO_TICKS(20));
+    vTaskDelay(pdMS_TO_TICKS(80));
     ESP_RETURN_ON_ERROR(esp_io_expander_set_level(s_io_expander, BOARD_IO_EXP_ZY_RST, 1), TAG, "zy rst release");
     vTaskDelay(pdMS_TO_TICKS(50));
     return ESP_OK;
@@ -762,6 +766,55 @@ esp_err_t board_io_expander_zigbee_pa00_set(bool high)
 #else
     ESP_RETURN_ON_FALSE(s_io_expander != NULL, ESP_ERR_INVALID_STATE, TAG, "not init");
     return esp_io_expander_set_level(s_io_expander, BOARD_IO_EXP_ZY_PA00, high ? 1 : 0);
+#endif
+}
+
+esp_err_t board_io_expander_zigbee_boot(bool pulse_reset)
+{
+#if !CONFIG_BOARD_IO_EXPANDER_ENABLE
+    (void)pulse_reset;
+    return ESP_ERR_NOT_SUPPORTED;
+#else
+    ESP_RETURN_ON_FALSE(s_io_expander != NULL, ESP_ERR_INVALID_STATE, TAG, "not init");
+    /* Step order matches board mux + U9: select NC UART, power RF, release PA00, pulse nRST. */
+    ESP_RETURN_ON_ERROR(board_io_expander_uart_mux_set(BOARD_UART_MUX_ZIGBEE), TAG, "mux");
+    vTaskDelay(pdMS_TO_TICKS(30));
+    ESP_RETURN_ON_ERROR(board_io_expander_zigbee_power(true), TAG, "pwr");
+    vTaskDelay(pdMS_TO_TICKS(200));
+    ESP_RETURN_ON_ERROR(board_io_expander_zigbee_pa00_set(true), TAG, "pa00");
+    vTaskDelay(pdMS_TO_TICKS(20));
+    if (pulse_reset) {
+        ESP_RETURN_ON_ERROR(board_io_expander_zigbee_reset_pulse(), TAG, "rst");
+        /* Wait for unsolicited 01/80 net-up (tool opens serial on a warm module). */
+        vTaskDelay(pdMS_TO_TICKS(1500));
+    } else {
+        vTaskDelay(pdMS_TO_TICKS(200));
+    }
+    (void)board_io_expander_zigbee_diag_log();
+    return ESP_OK;
+#endif
+}
+
+esp_err_t board_io_expander_zigbee_diag_log(void)
+{
+#if !CONFIG_BOARD_IO_EXPANDER_ENABLE
+    return ESP_ERR_NOT_SUPPORTED;
+#else
+    ESP_RETURN_ON_FALSE(s_io_expander != NULL, ESP_ERR_INVALID_STATE, TAG, "not init");
+    const uint32_t mask = BOARD_IO_EXP_GPIO_SW | BOARD_IO_EXP_RF_PWREN | BOARD_IO_EXP_ZY_RST |
+                          BOARD_IO_EXP_ZY_PA00;
+    uint32_t rb = 0;
+    esp_err_t err = esp_io_expander_get_level(s_io_expander, mask, &rb);
+    if (err != ESP_OK) {
+        ESP_LOGW(TAG, "ZB pin read failed: %s", esp_err_to_name(err));
+        return err;
+    }
+    ESP_LOGI(TAG,
+             "ZB pins: GPIO_SW(P1.2)=%d RF_PWREN(P1.3)=%d ZY_RST(P1.4)=%d ZY_PA00(P1.5)=%d "
+             "(expect SW=1 PWR=1 RST=1 PA00=1)",
+             (rb & BOARD_IO_EXP_GPIO_SW) ? 1 : 0, (rb & BOARD_IO_EXP_RF_PWREN) ? 1 : 0,
+             (rb & BOARD_IO_EXP_ZY_RST) ? 1 : 0, (rb & BOARD_IO_EXP_ZY_PA00) ? 1 : 0);
+    return ESP_OK;
 #endif
 }
 

@@ -6,7 +6,7 @@
 #include "hub_model.h"
 #include "hub_icons.h"
 #include "app_ui.h"
-#include "hub_climate_offset.h"
+#include "hub_zb_ui.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -46,30 +46,24 @@ void build_home(lv_obj_t *parent)
     lv_obj_set_flex_flow(hud, LV_FLEX_FLOW_ROW);
     lv_obj_set_style_pad_column(hud, 8, 0);
 
-    lv_obj_t *clim = lv_btn_create(hud);
-    lv_obj_remove_style_all(clim);
-    hub_apply_card(clim, false);
-    theme_card_chrome(clim, false);
-    hub_hud_bevel(clim, p->accent);
-    lv_obj_set_flex_grow(clim, 12);
-    lv_obj_set_height(clim, LV_PCT(100));
-    lv_obj_add_event_cb(clim, go_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)HUB_ROUTE_SENSOR_CAL);
-    lbl(clim, "CLIMATE", p->accent, hub_font());
-    lv_obj_align(lv_obj_get_child(clim, 0), LV_ALIGN_TOP_LEFT, 8, 8);
-    const bool clim_ok = hub_climate_ui_available();
+    lv_obj_t *hero = lv_btn_create(hud);
+    lv_obj_remove_style_all(hero);
+    hub_apply_card(hero, false);
+    theme_card_chrome(hero, false);
+    hub_hud_bevel(hero, p->accent);
+    lv_obj_set_flex_grow(hero, 12);
+    lv_obj_set_height(hero, LV_PCT(100));
+    lv_obj_add_event_cb(hero, go_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)HUB_ROUTE_ENERGY);
+    lbl(hero, "ENERGY", p->accent, hub_font());
+    lv_obj_align(lv_obj_get_child(hero, 0), LV_ALIGN_TOP_LEFT, 8, 8);
     char pb[24];
-    if (clim_ok) {
-        snprintf(pb, sizeof(pb), "%.1f°  %d%%", (double)hub_climate_display_temp_c(),
-                 hub_climate_display_rh());
-    } else {
-        snprintf(pb, sizeof(pb), "--°  --%%");
-    }
-    lv_obj_t *pv = lv_label_create(clim);
+    snprintf(pb, sizeof(pb), "%.2f kW", (double)m->power_kw);
+    lv_obj_t *pv = lv_label_create(hero);
     lv_label_set_text(pv, pb);
-    hub_style_label(pv, clim_ok ? p->accent : p->t3, hub_font());
+    hub_style_label(pv, p->accent, hub_font_clock());
     lv_obj_align(pv, LV_ALIGN_LEFT_MID, 8, 4);
-    lbl(clim, "T/RH · CAL", p->t3, hub_font());
-    lv_obj_align(lv_obj_get_child(clim, 2), LV_ALIGN_BOTTOM_LEFT, 8, -10);
+    lbl(hero, "TODAY", p->t3, hub_font());
+    lv_obj_align(lv_obj_get_child(hero, 2), LV_ALIGN_BOTTOM_LEFT, 8, -10);
 
     lv_obj_t *bus = lv_btn_create(hud);
     lv_obj_remove_style_all(bus);
@@ -101,28 +95,7 @@ void build_home(lv_obj_t *parent)
     static lv_coord_t cols[] = { LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST };
     static lv_coord_t rows[] = { LV_GRID_FR(1), LV_GRID_FR(1), LV_GRID_TEMPLATE_LAST };
     lv_obj_set_grid_dsc_array(zones, cols, rows);
-    for (int i = 0; i < 4; i++) {
-        bool active = hub_model_room_active(i);
-        lv_obj_t *b = lv_btn_create(zones);
-        lv_obj_remove_style_all(b);
-        hub_apply_card(b, active);
-        theme_card_chrome(b, active);
-        hub_hud_bevel(b, p->accent);
-        if (active) {
-            lv_obj_set_style_border_color(b, p->accent, 0);
-            lv_obj_set_style_border_width(b, 2, 0);
-        }
-        lv_obj_set_grid_cell(b, LV_GRID_ALIGN_STRETCH, i % 2, 1, LV_GRID_ALIGN_STRETCH, i / 2, 1);
-        lv_obj_add_event_cb(b, room_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)i);
-        char zid[8];
-        snprintf(zid, sizeof(zid), "Z%d", i + 1);
-        lbl(b, zid, p->accent, hub_font());
-        lv_obj_align(lv_obj_get_child(b, 0), LV_ALIGN_TOP_LEFT, 8, 8);
-        lbl(b, hub_model_room_name(i), p->t1, hub_font());
-        lv_obj_align(lv_obj_get_child(b, 1), LV_ALIGN_LEFT_MID, 8, 0);
-        lbl(b, active ? "ACTIVE" : "IDLE", active ? p->on : p->t4, hub_font());
-        lv_obj_align(lv_obj_get_child(b, 2), LV_ALIGN_BOTTOM_LEFT, 8, -8);
-    }
+    hub_home_fill_visible_rooms(zones);
 
     quickbar(root);
     lv_obj_t *sc = lv_obj_create(root);

@@ -61,6 +61,13 @@ set(MAIN_SRCS
         app/app_rs485_bench.c
         app/app_modbus_rtu.c
         app/app_modbus_map.c
+        app/app_zigbee_gw.c
+        app/app_zigbee_gw_frame.c
+        app/app_zigbee_ash.c
+        app/app_zigbee_ezsp.c
+        app/app_zigbee_map.c
+        app/app_zigbee_auto.c
+        app/app_zigbee_scene.c
         app/app_bus_bridge.c
         # Board sensors (customer-editable calib)
         board/aht20.c
@@ -98,6 +105,7 @@ list(APPEND MAIN_SRCS
         hub_ui/pages/hub_device_ui.c
         hub_ui/pages/hub_pages_common.c
         hub_ui/pages/hub_pages_life.c
+        hub_ui/pages/hub_zb_ui.c
         hub_ui/pages/hub_standby.c
         hub_ui/features/hub_climate_offset.c
         hub_ui/stubs/ui_runtime_stubs.c

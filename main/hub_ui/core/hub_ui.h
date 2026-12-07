@@ -3,6 +3,8 @@
 #include "lvgl.h"
 #include "hub_theme.h"
 
+#include <stdint.h>
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -11,6 +13,7 @@ typedef enum {
     HUB_ROUTE_HOME = 0,
     HUB_ROUTE_ROOM,
     HUB_ROUTE_SCENES,
+    HUB_ROUTE_SCENE_EDIT, /**< single scene: devices + env/auto */
     HUB_ROUTE_ENERGY,
     HUB_ROUTE_GATEWAY,
     HUB_ROUTE_SETTINGS,
@@ -33,6 +36,11 @@ void hub_ui_go(hub_route_t route);
 void hub_ui_back(void);
 /** Rebuild current route (after model mutation). Keeps scroll position. */
 void hub_ui_refresh(void);
+/**
+ * Coalesce rapid edits (SCENE_EDIT / ROOM_EDIT): one rebuild after quiet ms.
+ * Non-edit routes refresh immediately.
+ */
+void hub_ui_refresh_edit_deferred(uint32_t delay_ms);
 /**
  * Soft notify for bus/health: show toast without tearing edit pages.
  * On ROOM_EDIT / ROOM_MB_EDIT only overlays toast; otherwise full refresh.

@@ -149,21 +149,8 @@ esp_err_t board_uart0_set_route(board_uart0_route_t route, const board_uart0_swi
 
     esp_err_t err = ESP_OK;
     if (route == BOARD_UART0_ZIGBEE) {
-        err = board_io_expander_uart_mux_set(BOARD_UART_MUX_ZIGBEE);
-        if (err != ESP_OK) {
-            return err;
-        }
-        if (opt->settle) {
-            vTaskDelay(pdMS_TO_TICKS(15));
-        }
-        if (opt->power_zigbee) {
-            ESP_RETURN_ON_ERROR(board_io_expander_zigbee_power(true), TAG, "pwr");
-            vTaskDelay(pdMS_TO_TICKS(80));
-        }
-        if (opt->reset_zigbee) {
-            (void)board_io_expander_zigbee_reset_pulse();
-            vTaskDelay(pdMS_TO_TICKS(200));
-        }
+        /* mux + RF_PWREN + PA00=1 + optional nRST (schematic U9 / tool open-serial). */
+        ESP_RETURN_ON_ERROR(board_io_expander_zigbee_boot(opt->reset_zigbee), TAG, "zb boot");
     } else {
         (void)board_io_expander_zigbee_power(false);
         err = board_io_expander_uart_mux_set(BOARD_UART_MUX_RS485);

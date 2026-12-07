@@ -27,6 +27,10 @@ typedef enum {
     HUB_W_THERMO,
     HUB_W_FAN,
     HUB_W_PLUG,
+    HUB_W_RGB,     /**< color LED: on + brightness(level) + hue */
+    HUB_W_CONTACT, /**< door/window: on=open, off=closed (read-only) */
+    HUB_W_MOTION,  /**< PIR/occupancy: on=detected (read-only) */
+    HUB_W_ENV,     /**< temp/humidity: level=°C, hue=RH% (read-only) */
     HUB_W_TYPE_COUNT
 } hub_wtype_t;
 
@@ -34,7 +38,9 @@ typedef struct {
     hub_wtype_t type;
     bool enabled;
     bool on;
-    int level; /* dimmer%/curtain%/shutter%/setpoint */
+    int level; /* dimmer%/curtain%/shutter%/setpoint/brightness; ENV=°C */
+    int hue;   /* 0..360 RGB; ENV = RH 0..100 */
+    int sat;   /* 0..100 for HUB_W_RGB */
     char name[HUB_WIDGET_NAME_MAX];
     char name_en[HUB_WIDGET_NAME_MAX];
 } hub_widget_t;
@@ -108,6 +114,12 @@ void hub_model_set_armed(bool armed);
 void hub_model_toggle_zone(int cell);
 void hub_model_set_room(int idx);
 bool hub_model_room_active(int idx);
+/** True if room has at least one enabled widget (configured device). */
+bool hub_model_room_has_devices(int idx);
+/** First room with devices, or -1 if none. */
+int hub_model_first_room_with_devices(void);
+/** Fill out[] with room indices that have devices; returns count. */
+int hub_model_visible_rooms(int out[HUB_ROOM_COUNT]);
 const char *hub_model_room_name(int idx);
 int hub_model_ok_count(void);
 void hub_model_step_ac(int delta);
@@ -129,8 +141,15 @@ hub_widget_t *hub_model_widget_by_slot(int room_idx, int slot);
 void hub_model_toggle_widget(int room_idx, int slot);
 void hub_model_step_widget(int room_idx, int slot, int delta);
 void hub_model_set_widget_level(int room_idx, int slot, int level);
+/** RGB: hue 0..360, sat 0..100. */
+void hub_model_set_widget_color(int room_idx, int slot, int hue, int sat);
 void hub_model_set_widget_enabled(int room_idx, int slot, bool enabled);
 bool hub_model_add_widget(int room_idx, hub_wtype_t type);
+/** Add widget with custom bilingual name (NULL → type default). Returns new slot or -1. */
+int hub_model_add_widget_named(int room_idx, hub_wtype_t type, const char *name_zh,
+                               const char *name_en);
+/** Clear all widgets in all rooms (map rebuild). */
+void hub_model_clear_all_widgets(void);
 void hub_model_remove_widget(int room_idx, int slot);
 const char *hub_model_wtype_label(hub_wtype_t type);
 /** Widget display name respecting settings.lang_zh. */

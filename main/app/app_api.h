@@ -18,4 +18,6 @@
 #include "app_modbus_rtu.h"
 #include "app_rs485.h"
 #include "app_wifi_util.h"
+#include "app_zigbee_gw.h"
+#include "app_zigbee_map.h"
 #include "board_api.h"

@@ -1,6 +1,7 @@
 #include "hub_ui.h"
 #include "hub_model.h"
 #include "hub_device_ui.h"
+#include "hub_room_ui.h"
 
 #include <stdbool.h>
 
@@ -21,8 +22,6 @@ static const hub_route_t s_pager[] = {
     HUB_ROUTE_ENERGY,
 };
 #define PAGER_N (sizeof(s_pager) / sizeof(s_pager[0]))
-#define ROOM_PAGE_SIZE 6
-
 /* Stricter than before: reduce accidental page changes. */
 #define SWIPE_MIN_DX 110
 #define SWIPE_DOMINANCE_NUM 18 /* dx must be > dy * 1.8 */
@@ -69,11 +68,10 @@ static void do_swipe(bool to_next)
         return;
     }
 
-    /* Room AdaptiveGrid: swipe across subpages before leaving room route */
+    /* Room: swipe across type-fixed subpages before leaving room route */
     if (cur == HUB_ROUTE_ROOM) {
         hub_model_t *m = hub_model();
-        int enabled = hub_model_enabled_widget_count(m->room_idx);
-        int pages = enabled > 0 ? (enabled + ROOM_PAGE_SIZE - 1) / ROOM_PAGE_SIZE : 1;
+        int pages = hub_room_subpage_count(m->room_idx);
         if (pages > 1) {
             if (to_next) {
                 if (m->room_subpage < pages - 1) {

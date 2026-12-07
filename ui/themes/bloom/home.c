@@ -7,8 +7,6 @@
 #include "hub_icons.h"
 #include "hub_i18n.h"
 #include "app_ui.h"
-#include "hub_climate_offset.h"
-
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
@@ -73,20 +71,15 @@ void build_home(lv_obj_t *parent)
     lv_obj_t *clk = hub_clock_label(hl, p->t1, hub_font_clock());
     lv_obj_set_style_text_letter_space(clk, -1, 0);
     {
-        char clim[40];
-        const bool clim_ok = hub_climate_ui_available();
-        if (clim_ok) {
-            snprintf(clim, sizeof(clim), hub_tr("室内 %.1f° · %d%%", "Indoor %.1f° · %d%%"),
-                     (double)hub_climate_display_temp_c(), hub_climate_display_rh());
-        } else {
-            snprintf(clim, sizeof(clim), "%s", hub_tr("室内 --° · --%", "Indoor --° · --%"));
-        }
-        lv_obj_t *clim_btn = lv_btn_create(hl);
-        lv_obj_remove_style_all(clim_btn);
-        lv_obj_set_width(clim_btn, LV_SIZE_CONTENT);
-        lv_obj_set_height(clim_btn, LV_SIZE_CONTENT);
-        lv_obj_add_event_cb(clim_btn, go_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)HUB_ROUTE_SENSOR_CAL);
-        lbl(clim_btn, clim, clim_ok ? p->t1 : p->t3, hub_font());
+        char line[48];
+        snprintf(line, sizeof(line), hub_tr("情景 · %s", "Scene · %s"),
+                 hub_model_scene_label(m->active_scene));
+        lv_obj_t *sc_btn = lv_btn_create(hl);
+        lv_obj_remove_style_all(sc_btn);
+        lv_obj_set_width(sc_btn, LV_SIZE_CONTENT);
+        lv_obj_set_height(sc_btn, LV_SIZE_CONTENT);
+        lv_obj_add_event_cb(sc_btn, go_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)HUB_ROUTE_SCENES);
+        lbl(sc_btn, line, p->t1, hub_font());
     }
 
     lv_obj_t *wifi = lv_btn_create(head);
@@ -117,10 +110,28 @@ void build_home(lv_obj_t *parent)
         lv_color_make(232, 145, 168), lv_color_make(126, 184, 201),
         lv_color_make(232, 160, 106), lv_color_make(184, 160, 208),
     };
-    for (int i = 0; i < 4; i++) {
+    int vis[HUB_ROOM_COUNT];
+    int vis_n = hub_model_visible_rooms(vis);
+    if (vis_n == 0) {
+        lv_obj_t *cta = lv_btn_create(root);
+        lv_obj_remove_style_all(cta);
+        lv_obj_set_size(cta, 480 - grid_x * 2, cell_h * 2 + gap);
+        lv_obj_set_pos(cta, grid_x, grid_y);
+        lv_obj_add_flag(cta, LV_OBJ_FLAG_IGNORE_LAYOUT);
+        lv_obj_set_style_radius(cta, 28, 0);
+        lv_obj_set_style_bg_opa(cta, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(cta, p->bg_card, 0);
+        lv_obj_add_event_cb(cta, go_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)HUB_ROUTE_GATEWAY);
+        lv_obj_t *l = lv_label_create(cta);
+        lv_label_set_text(l, hub_tr("去 Zigbee 组网", "Zigbee join"));
+        hub_style_label(l, p->accent, hub_font());
+        lv_obj_center(l);
+    }
+    for (int vi = 0; vi < vis_n && vi < 4; vi++) {
+        int i = vis[vi];
         bool on = hub_model_room_active(i);
-        int col = i % 2;
-        int row = i / 2;
+        int col = vi % 2;
+        int row = vi / 2;
         lv_obj_t *b = lv_btn_create(root);
         lv_obj_remove_style_all(b);
         lv_obj_set_size(b, cell_w, cell_h);

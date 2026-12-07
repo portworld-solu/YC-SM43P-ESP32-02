@@ -21,8 +21,23 @@ esp_err_t wifi_ha_mqtt_client_start(void)
 
 void wifi_ha_mqtt_client_stop(void) {}
 void wifi_ha_mqtt_client_schedule_sync(void) {}
+bool wifi_ha_mqtt_client_is_started(void)
+{
+    return false;
+}
+bool wifi_ha_mqtt_client_user_enabled(void)
+{
+    return false;
+}
+void wifi_ha_mqtt_client_set_user_enabled(bool enable)
+{
+    (void)enable;
+}
 
 #else
+
+#include "nvs.h"
+#include "wifi_management.h"
 
 static const char *TAG = "ha_mqtt";
 
@@ -70,7 +85,37 @@ static bool payload_is_on(const char *payload)
 }
 
 static bool s_started;
+static bool s_user_enabled = true;
+static bool s_user_pref_loaded;
 static esp_mqtt_client_handle_t s_mqtt;
+
+static void ha_mqtt_load_user_pref(void)
+{
+    if (s_user_pref_loaded) {
+        return;
+    }
+    s_user_pref_loaded = true;
+    nvs_handle_t h;
+    if (nvs_open("hub_svc", NVS_READONLY, &h) != ESP_OK) {
+        return;
+    }
+    uint8_t v = 1;
+    if (nvs_get_u8(h, "ha_mqtt", &v) == ESP_OK) {
+        s_user_enabled = (v != 0);
+    }
+    nvs_close(h);
+}
+
+static void ha_mqtt_save_user_pref(void)
+{
+    nvs_handle_t h;
+    if (nvs_open("hub_svc", NVS_READWRITE, &h) != ESP_OK) {
+        return;
+    }
+    (void)nvs_set_u8(h, "ha_mqtt", s_user_enabled ? 1 : 0);
+    (void)nvs_commit(h);
+    nvs_close(h);
+}
 static esp_timer_handle_t s_sync_timer;
 static char s_dev[32];
 static char s_topic_cmd[96];
@@ -933,6 +978,31 @@ void wifi_ha_mqtt_client_stop(void)
     ESP_LOGI(TAG, "stopped");
 }
 
+bool wifi_ha_mqtt_client_is_started(void)
+{
+    return s_started;
+}
+
+bool wifi_ha_mqtt_client_user_enabled(void)
+{
+    ha_mqtt_load_user_pref();
+    return s_user_enabled;
+}
+
+void wifi_ha_mqtt_client_set_user_enabled(bool enable)
+{
+    ha_mqtt_load_user_pref();
+    s_user_enabled = enable;
+    ha_mqtt_save_user_pref();
+    if (!enable) {
+        wifi_ha_mqtt_client_stop();
+        return;
+    }
+    if (wifi_management_is_connected()) {
+        (void)wifi_ha_mqtt_client_start();
+    }
+}
+
 void wifi_ha_mqtt_client_schedule_sync(void)
 {
     if (!s_started || !s_mqtt) {
@@ -943,6 +1013,10 @@ void wifi_ha_mqtt_client_schedule_sync(void)
 
 esp_err_t wifi_ha_mqtt_client_start(void)
 {
+    ha_mqtt_load_user_pref();
+    if (!s_user_enabled) {
+        return ESP_ERR_INVALID_STATE;
+    }
     if (s_started) {
         return ESP_OK;
     }

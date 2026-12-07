@@ -136,8 +136,17 @@ esp_err_t board_io_expander_zigbee_power(bool on);
 /** Pulse ZY_RST low then release. */
 esp_err_t board_io_expander_zigbee_reset_pulse(void);
 
-/** Optional ZY_PA00 level. */
+/** Optional ZY_PA00 level (P1.5). Keep HIGH for normal app boot. */
 esp_err_t board_io_expander_zigbee_pa00_set(bool high);
+
+/**
+ * Full ZYZBP008 bring-up: mux→Zigbee, RF power on, PA00=1, nRST pulse, settle.
+ * Call before opening UART / sending 0xFE frames.
+ */
+esp_err_t board_io_expander_zigbee_boot(bool pulse_reset);
+
+/** Log GPIO_SW / RF_PWREN / ZY_RST / ZY_PA00 pad levels (for UART link debug). */
+esp_err_t board_io_expander_zigbee_diag_log(void);
 
 /** Light sensor INT (Light_INT): true when pin reads high. */
 bool board_io_expander_light_int_high(void);

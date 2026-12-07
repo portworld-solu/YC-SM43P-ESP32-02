@@ -6,8 +6,6 @@
 #include "hub_model.h"
 #include "hub_icons.h"
 #include "app_ui.h"
-#include "hub_climate_offset.h"
-
 #include <stdio.h>
 #include <string.h>
 #include <stdint.h>
@@ -36,19 +34,11 @@ void build_home(lv_obj_t *parent)
     lbl(rail, "INK", p->accent, hub_font());
     hub_clock_label(rail, p->t1, hub_font_clock());
     {
-        const bool clim_ok = hub_climate_ui_available();
-        char clim[28];
-        if (clim_ok) {
-            snprintf(clim, sizeof(clim), "%.1f° / %d%%", (double)hub_climate_display_temp_c(),
-                     hub_climate_display_rh());
-        } else {
-            snprintf(clim, sizeof(clim), "--° / --%%");
-        }
-        lv_obj_t *clim_btn = lv_btn_create(rail);
-        lv_obj_remove_style_all(clim_btn);
-        lv_obj_set_width(clim_btn, LV_PCT(100));
-        lv_obj_add_event_cb(clim_btn, go_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)HUB_ROUTE_SENSOR_CAL);
-        lbl(clim_btn, clim, clim_ok ? p->t1 : p->t3, hub_font());
+        lv_obj_t *sc_btn = lv_btn_create(rail);
+        lv_obj_remove_style_all(sc_btn);
+        lv_obj_set_width(sc_btn, LV_PCT(100));
+        lv_obj_add_event_cb(sc_btn, go_cb, LV_EVENT_CLICKED, (void *)(uintptr_t)HUB_ROUTE_SCENES);
+        lbl(sc_btn, hub_model_scene_label(m->active_scene), p->t1, hub_font());
     }
     for (int i = 0; i < 3; i++) {
         lv_obj_t *b = lv_btn_create(rail);

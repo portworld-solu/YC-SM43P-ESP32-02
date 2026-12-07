@@ -15,13 +15,24 @@ float hub_climate_raw_temp_c(void);
 int hub_climate_raw_rh(void);
 
 /**
- * True when indoor T/RH has a live sample (AHT20 ready).
- * When false, UI must still reserve the climate slot but show "--" (not demo numbers).
+ * True when indoor T/RH has a live sample (AHT20 and/or Zigbee ENV),
+ * or a room ENV widget is bound (calibration UI can still edit offsets).
+ * When false, home climate slot shows "--" (not demo numbers).
  */
 bool hub_climate_ui_available(void);
 
-/** Remember raw AHT20 (or other) sample before applying UI offset. */
+/** True after at least one Zigbee Temp/RH report this boot. */
+bool hub_climate_zigbee_sample_ok(void);
+
+/** Remember raw AHT20 / Zigbee ENV sample before applying UI offset. */
 void hub_climate_note_raw(float temp_c, int rh_pct);
+
+/**
+ * Update from Zigbee Temp/RH reports (may arrive separately).
+ * Pushes display values into hub_model for the home page.
+ */
+void hub_climate_note_zigbee_temp_c(int temp_c);
+void hub_climate_note_zigbee_rh(int rh_pct);
 
 float hub_climate_temp_offset_c(void);
 int hub_climate_rh_offset(void);

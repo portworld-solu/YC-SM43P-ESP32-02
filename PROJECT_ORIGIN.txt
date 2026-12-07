@@ -1,0 +1,3 @@
+Forked from: ../customer_sdk_yc_s3_02 (YC-S3-02 neutral Hub SDK)
+Purpose: Zigbee gateway product path (replace Modbus/RS485 with Zigbee command adapter)
+Do not merge product defaults back into the neutral tree.

@@ -94,13 +94,29 @@
 | `board_als_proximity_arm` | 接近测 |
 | `board_als_ir_blink` / `ir_flash_visible` | IR 自检（芯片相关） |
 
+### 4.1b Zigbee 网关（产品路径）— `app_zigbee_gw.h` · `app_zigbee_map.h` · `app_bus_bridge.h`
+
+**完整功能 / 入网 SOP / 踩坑**：见 [ZIGBEE_GUIDE.md](./ZIGBEE_GUIDE.md)。
+
+| API | 说明 |
+|-----|------|
+| `app_zigbee_gw_start` / `open_uart` | claim UART0；自动探测 ASH/EZSP 或知易 `0xFE`；RX 任务 |
+| `app_bus_bridge_notify_widget` | UI 控件变更 → 按点表发 Zigbee（勿在 LVGL 回调里直调 gw） |
+| `app_bus_bridge_permit_join` / `discover` / `bind` / `bind_device` | 入网 / 刷新 / 绑槽位 / 分类并分房 |
+| `app_zigbee_gw_ctrl_onoff/level/color_*` | ZCL 控制；`ep=0` 整机扇出 |
+| `app_zigbee_classify` / `map_rebuild_model` | HA device_id → 控件类型；map → hub_model |
+| `hub_build_zigbee` / `hub_home_fill_visible_rooms` | 组网页；首页只画有设备房间 |
+
+产品默认：`CONFIG_APP_ENABLE_ZIGBEE_GW=y`，RS485 关闭（UART0 互斥）。  
+本板模组默认 **EmberZNet NCP（ASH/EZSP）**；若刷知易 Host 则走 `0xFE`。PC 知易工具与本板通常不是同一张网。
+
 ### 4.2 UART0 mux / Zigbee — `board_uart_mux.h` · `board_zigbee.h`
 
 | API | 说明 |
 |-----|------|
 | `board_uart0_set_route` / `claim_zigbee` / `claim_rs485` | 路由（互斥） |
 | `board_uart0_set_route_callback` | RS485 暂停通知 |
-| `board_zigbee_probe` | 多波特率 AT 探测 |
+| `board_zigbee_probe` | 多波特率 AT 探测（中性；产品网关以 `app_zigbee_gw_start` 为准） |
 
 ### 4.3 RTC — `board_rtc.h`
 

@@ -11,13 +11,10 @@ docs/
 ├── CUSTOMER_API_GUIDE.md     ← short API pointer
 ├── LAYERED_SDK.md            ← component layout (all open source)
 ├── BOARD_PINOUT.md           ← panel / RGB / NCA9555 / CH390 / Zigbee / ALS pins
-├── GITHUB_PUBLISH.md         ← 本仓 GitHub 地址、与第一代仓的区别、发布命令
-├── BRANCHES.md               ← ★ 客户：main / product/zb-gw / product/efc 是什么
-├── GIT_WORKFLOWS.md          ← ★ 一仓三分支、本地三目录怎么 git
-├── HOWTO_SWITCH_RS485_ZIGBEE.md ← ★ 客户：Zigbee / RS485 怎么切（含 GT4157 图）
 ├── BOARD_YC_S3_02_ADAPT.md   ← YC-S3-02 电路变更与 Zigbee/光感/红外适配
+├── PRODUCT_ZB_GW_OVERVIEW.md ← ★ 本工程 vs 中性 SDK：差异 / 改动 / 合回边界
+├── ZIGBEE_GUIDE.md           ← ★ Zigbee 功能 / 入网 SOP / 踩坑与对策
 ├── ANALYSIS_OPTIMIZATION.md  ← 新建工程原因、冲突分析与优化点
-├── LVGL_DESIGN_GUIDE.md      ← ★ LVGL 分层/启动/线程 + 当前主题(Slate)逐页结构深度指南
 ├── DEV_API.md                ← ★ 开发 API 全集（YC-S3-02 / 对齐测试台）
 ├── ESPHOME_HOMEASSISTANT_GUIDE.md ← ESPHome / Home Assistant 对接（中文）
 ├── api_guide/                ← chapter manuals + scenario guides G00–G07
@@ -43,9 +40,10 @@ Field / flash SOP (EN): [user_notes/SM43P-ESP32/en/00_How_to_use_this_notebook.m
 |--------|-------|------|
 | Field / test / unbox | [user_notes/SM43P-ESP32/README.md](./user_notes/SM43P-ESP32/README.md) | Flash, verify, feature list |
 | Secondary-dev engineer | [THEME_SECONDARY_DEV.md](./THEME_SECONDARY_DEV.md) / [EN](./THEME_SECONDARY_DEV_EN.md) | What to change, build, themes, buses |
-| Port LVGL design to another app | [LVGL_DESIGN_GUIDE.md](./LVGL_DESIGN_GUIDE.md) | Layers, boot, threads, theme pack, rebuild |
 | API / Modbus hands-on | [api_guide/zh/README.md](./api_guide/zh/README.md) / [en](./api_guide/en/README.md) | Chapters + G01 Modbus |
 | AI (Cursor) assist | [api_guide/en/AI_CONTEXT.md](./api_guide/en/AI_CONTEXT.md) | Constraints + prompts |
+| 本工程 vs 中性 SDK | [PRODUCT_ZB_GW_OVERVIEW.md](./PRODUCT_ZB_GW_OVERVIEW.md) | 定位、差异表、**Zigbee 工作方式 §4**、合回原则 |
+| Zigbee 网关联调 | [ZIGBEE_GUIDE.md](./ZIGBEE_GUIDE.md) | 启用、入网、踩坑、稳定性红线 |
 | Home Assistant / ESPHome | [ESPHOME_HOMEASSISTANT_GUIDE.md](./ESPHOME_HOMEASSISTANT_GUIDE.md) | MQTT 对接、外围 ESPHome、勿整机刷 ESPHome |
 | Code layout | [../main/STRUCTURE.md](../main/STRUCTURE.md) · [ARCHITECTURE_EN.md](./ARCHITECTURE_EN.md) | Folders and ownership |
 
@@ -70,6 +68,7 @@ After a code change: update THEME for “where to edit”, user_notes for “how
 | Theme / re-skin | `ui/themes/<id>/` |
 | Settings / sensor calib UI | `main/hub_ui/pages/`, `features/` |
 | Navigation / swipe | `main/hub_ui/core/hub_nav.c` |
+| Zigbee 网关 | `main/app/app_zigbee_*` · `app_bus_bridge*` · [ZIGBEE_GUIDE.md](./ZIGBEE_GUIDE.md) |
 | RS485 / Modbus / 点表 | `main/app/app_rs485*` · `app_modbus_*` · `app_modbus_map_config.h` · `app_bus_bridge*` |
 | AHT20 calibration | `main/board/aht20_calib.h` |
 | Display / touch / expander | `components/board_bsp/` |

@@ -14,16 +14,14 @@
 | 你改代码的地方 | GitHub 分支 | 谁负责 push |
 |----------------|-------------|-------------|
 | `customer_sdk_yc_s3_02\` | `main` | **本目录就是 git 仓**（origin 已绑） |
-| `customer_sdk_yc_s3_02_zb_gw\` | `product/zb-gw` | 同步进 git 仓后切到该分支再 push |
-| `customer_sdk_yc_s3_02_efc\` | `product/efc` | 同上 |
+| `customer_sdk_yc_s3_02_zb_gw\` | `product/zb-gw` | worktree **`_gh_s3_02_zb_gw`**（已建） |
+| `customer_sdk_yc_s3_02_efc\` | `product/efc` | worktree **`_gh_s3_02_efc`**（已建） |
 
-推荐再加两个 **worktree**（与 `_gh_*` 一样不进实验室根仓）：
+worktree 已存在时不要再 `git worktree add`。复核：
 
 ```powershell
 cd E:\show\lvglframe\customer_sdk_yc_s3_02
-git fetch origin
-git worktree add E:\show\lvglframe\_gh_s3_02_zb_gw product/zb-gw
-git worktree add E:\show\lvglframe\_gh_s3_02_efc product/efc
+git worktree list
 ```
 
 之后：在 `customer_sdk_yc_s3_02_*` 里开发，用 robocopy 拷到对应 `_gh_s3_02_*`，在 worktree 里 commit / push。  
@@ -97,34 +95,24 @@ git push origin product/efc
 
 ---
 
-## 5. 从 `main` 新建产品分支（已做过，可复核）
+## 5. 从 `main` 新建产品分支（`product/efc` / `product/zb-gw` 已做过）
 
-在 **已是 git 且当前为 `main`** 的 `customer_sdk_yc_s3_02` 里：
+**不要**在 `customer_sdk_yc_s3_02` 里 `git rm` 再覆盖，那会暂时毁掉 Hub 工作树。正确做法是 **worktree**：
 
 ```powershell
 cd E:\show\lvglframe\customer_sdk_yc_s3_02
 git checkout main
 git pull --ff-only origin main
 
-git checkout -b product/efc
-git rm -r -f --quiet .
-robocopy E:\show\lvglframe\customer_sdk_yc_s3_02_efc . /E /XD .git build managed_components .vscode .idea /XF sdkconfig sdkconfig.old dependencies.lock
-git add -A
-git commit -m "Add product/efc: LVGL9 EFC/GIF demo tree."
-git push -u origin product/efc
-
-git checkout main
-git checkout -b product/zb-gw
-git rm -r -f --quiet .
-robocopy E:\show\lvglframe\customer_sdk_yc_s3_02_zb_gw . /E /XD .git build managed_components .vscode .idea /XF sdkconfig sdkconfig.old dependencies.lock
-git add -A
-git commit -m "Add product/zb-gw: Zigbee gateway tree."
-git push -u origin product/zb-gw
-
-git checkout main
+git worktree add -b product/new-name E:\show\lvglframe\_gh_s3_02_new main
+git -C E:\show\lvglframe\_gh_s3_02_new rm -r -f --quiet .
+robocopy E:\show\lvglframe\<产品源码目录> E:\show\lvglframe\_gh_s3_02_new /E /XD .git build managed_components .vscode .idea /XF sdkconfig sdkconfig.old dependencies.lock
+git -C E:\show\lvglframe\_gh_s3_02_new add -A
+git -C E:\show\lvglframe\_gh_s3_02_new commit -m "Add product/new-name: describe the tree."
+git -C E:\show\lvglframe\_gh_s3_02_new push -u origin product/new-name
 ```
 
-`git rm` 不会删 `.git`。完成后务必 `git checkout main`，把 Hub SDK 工作树恢复回来。
+`customer_sdk_yc_s3_02` 始终停在 `main`。`git rm` 只在 worktree 里做，不会删 `.git`。
 
 ---
 

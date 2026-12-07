@@ -81,3 +81,26 @@ git push origin main
 | 文档地图 | [README.md](./README.md)（本 `docs/` 索引） |
 | 分支（网关 / EFC） | [BRANCHES.md](./BRANCHES.md) |
 | git 怎么切仓库和分支 | [GIT_WORKFLOWS.md](./GIT_WORKFLOWS.md) |
+
+---
+
+## 5. 产品分支（已从 `main` 拉出）
+
+同一远程仓、三套固件树。**不要**把 `product/*` merge 回 `main`。
+
+| 分支 | 本地改代码 | 提交 / push 入口 | 首条产品 commit |
+|------|-----------|------------------|----------------|
+| `main` | `customer_sdk_yc_s3_02\` | 本目录 | 分支说明 `170d9d6` |
+| `product/zb-gw` | `customer_sdk_yc_s3_02_zb_gw\` | `_gh_s3_02_zb_gw\` | `3d7c393` |
+| `product/efc` | `customer_sdk_yc_s3_02_efc\` | `_gh_s3_02_efc\` | `2b3fdca` |
+
+创建时用 **git worktree**，没有改写 Hub 工作树：
+
+```powershell
+cd E:\show\lvglframe\customer_sdk_yc_s3_02
+git worktree add E:\show\lvglframe\_gh_s3_02_efc product/efc
+git worktree add -b product/zb-gw E:\show\lvglframe\_gh_s3_02_zb_gw main
+# 在各 worktree 里 git rm 后 robocopy 产品源码，再 commit / push
+```
+
+日常同步命令见 [GIT_WORKFLOWS.md](./GIT_WORKFLOWS.md)。

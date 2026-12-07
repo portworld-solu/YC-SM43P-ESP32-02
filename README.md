@@ -122,6 +122,18 @@ board_zigbee_probe_result_t zb;
 
 **Rules:** UART0 RS485 and Zigbee are **mutually exclusive** (`app_rs485_set_suspended` on mux change). Do not block RS485 / Modbus / ALS I2C inside LVGL callbacks.
 
+**客户切换手册（含 GT4157 原理图与逐步操作）：** [docs/HOWTO_SWITCH_RS485_ZIGBEE.md](docs/HOWTO_SWITCH_RS485_ZIGBEE.md)
+
+UART0 模拟开关（COM = MCU UART；NO = RS485；NC = Zigbee）：
+
+![GT4157 UART mux](docs/images/uart0_gt4157_mux.png)
+
+| 要做的事 | 调用 |
+|----------|------|
+| 默认 / 回到 485 | `board_uart0_claim_rs485()`（开机已调用） |
+| 占用 UART0 给 Zigbee | `board_uart0_claim_zigbee()` |
+| 只探测模组，测完回 485 | `board_zigbee_probe(&zb, false)` |
+
 Full API: [docs/DEV_API.md](docs/DEV_API.md).
 
 ---

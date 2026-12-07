@@ -99,6 +99,7 @@ N、Title (scope)
 | 5-2 | 切换界面主题 | Switch UI theme | `05-2_*` | 骨架 |
 | 6 | 操作界面修改(换皮) | How to change the UI | `06_*` | 骨架 |
 | 7 | 用屏控 RS485 设备 | Control devices over RS485 | `07_*` | 骨架 |
+| 8 | Zigbee 与 RS485 功能切换 | Switch Zigbee and RS485 | `08_*` | 完成 |
 | A | API 与文件路径速查 | API and path cheat sheet | `A_*` | 骨架 |
 
 状态约定：`骨架` = 待填正文与截图；完成后把本表状态改为 `完成`。

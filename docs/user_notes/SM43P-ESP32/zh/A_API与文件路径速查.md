@@ -18,6 +18,7 @@
 |------|----------------|
 | 开放外设总入口 | `main/app/app_api.h` |
 | RS485 | `main/app/app_rs485.h` |
+| UART0 Zigbee↔RS485 切换 | `board_uart_mux.h` · 手册 `docs/HOWTO_SWITCH_RS485_ZIGBEE.md` |
 | Modbus | `main/app/app_modbus_rtu.h` |
 | Modbus 点表种子（★编译） | `main/app/app_modbus_map_config.h` |
 | 点表 API / NVS | `main/app/app_modbus_map.h` |

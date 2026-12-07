@@ -12,6 +12,7 @@ docs/
 ├── LAYERED_SDK.md            ← component layout (all open source)
 ├── BOARD_PINOUT.md           ← panel / RGB / NCA9555 / CH390 / Zigbee / ALS pins
 ├── GITHUB_PUBLISH.md         ← 本仓 GitHub 地址、与第一代仓的区别、发布命令
+├── HOWTO_SWITCH_RS485_ZIGBEE.md ← ★ 客户：Zigbee / RS485 怎么切（含 GT4157 图）
 ├── BOARD_YC_S3_02_ADAPT.md   ← YC-S3-02 电路变更与 Zigbee/光感/红外适配
 ├── ANALYSIS_OPTIMIZATION.md  ← 新建工程原因、冲突分析与优化点
 ├── LVGL_DESIGN_GUIDE.md      ← ★ LVGL 分层/启动/线程 + 当前主题(Slate)逐页结构深度指南

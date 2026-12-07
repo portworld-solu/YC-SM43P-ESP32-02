@@ -107,7 +107,16 @@ YC-S3-02 原理图（本仓）：
 | API | `board_uart_mux.h` / `board_zigbee.h` |
 | Default | RS485 (Zigbee RF off) |
 
-Schematic: [images/zigbee_zyzbp008.png](images/zigbee_zyzbp008.png). UART0 与模块 TX/RX 经模拟开关；勿与 RS485 同时占用。
+模拟开关（客户操作：[HOWTO_SWITCH_RS485_ZIGBEE.md](./HOWTO_SWITCH_RS485_ZIGBEE.md)）：
+
+![GT4157 UART0 mux](images/uart0_gt4157_mux.png)
+
+| GPIO_SW P1.2 | SW_S | COM 接到 | 功能 |
+|--------------|------|----------|------|
+| 0（默认） | 1 | **NO** `UART_*_NO` | RS485 |
+| 1 | 0 | **NC** `UART_*_NC` | Zigbee |
+
+ZYZBP008 模组：[images/zigbee_zyzbp008.png](images/zigbee_zyzbp008.png)。UART0 与 RS485 **互斥**。
 
 ## ALS / IR proximity
 

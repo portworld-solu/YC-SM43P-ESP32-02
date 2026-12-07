@@ -13,10 +13,23 @@
 #include "ui_bg_task.h"
 #include "wifi_management.h"
 #include "wifi_ha_mqtt_client.h"
+#include "board_ethernet_ch390.h"
+#include "board_uart_mux.h"
+#include "board_als.h"
 #include "app_features.h"
+#include "app_system_profile.h"
+#include "app_ui_theme_select.h"
 #include "app_zigbee_gw.h"
+#include "app_zigbee_map.h"
 
 #include "sdkconfig.h"
+
+#include "esp_app_desc.h"
+#include "esp_chip_info.h"
+#include "esp_flash.h"
+#include "esp_mac.h"
+#include "esp_netif.h"
+#include "esp_system.h"
 
 #if defined(CONFIG_APP_ENABLE_RS485) && CONFIG_APP_ENABLE_RS485
 #include "app_rs485.h"
@@ -1030,11 +1043,279 @@ void hub_build_settings(lv_obj_t *parent)
                m->armed ? hub_tr("已布防", "Armed") : hub_tr("已撤防", "Disarmed"),
                HUB_ROUTE_SECURITY);
 
+    /* —— System (always last) —— */
+    lbl(body, hub_tr("系统", "System"), p->t3, hub_font());
+    {
+        const esp_app_desc_t *ad = esp_app_get_description();
+        char sub[72];
+        if (ad && ad->version[0]) {
+            snprintf(sub, sizeof(sub), "%s · %s", ad->project_name[0] ? ad->project_name : "zb-gw",
+                     ad->version);
+        } else {
+            snprintf(sub, sizeof(sub), "%s", hub_tr("设备与固件信息", "Device & firmware"));
+        }
+        mk_nav_row(body, HUB_ICO_INFO, hub_tr("系统信息", "System info"), sub, HUB_ROUTE_SYSTEM);
+    }
+
     {
         char foot[56];
         snprintf(foot, sizeof(foot), "Hub UI · %s · Zigbee GW", p->name ? p->name : "hub");
         lbl(body, foot, p->t4, hub_font());
     }
+}
+
+static void sys_kv_row(lv_obj_t *body, const char *key, const char *val)
+{
+    const hub_palette_t *p = hub_palette();
+    lv_obj_t *row = lv_obj_create(body);
+    lv_obj_remove_style_all(row);
+    lv_obj_set_width(row, LV_PCT(100));
+    lv_obj_set_height(row, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(row, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_ver(row, 6, 0);
+    lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE);
+
+    lv_obj_t *k = lv_label_create(row);
+    lv_label_set_text(k, key ? key : "");
+    hub_style_label(k, p->t3, hub_font());
+
+    lv_obj_t *v = lv_label_create(row);
+    lv_label_set_text(v, val ? val : "—");
+    hub_style_label(v, p->t1, hub_font());
+    lv_label_set_long_mode(v, LV_LABEL_LONG_DOT);
+    lv_obj_set_width(v, LV_PCT(58));
+}
+
+static const char *sys_theme_name(void)
+{
+#if APP_UI_THEME_ID == APP_UI_THEME_SLATE
+    return "slate";
+#elif APP_UI_THEME_ID == APP_UI_THEME_SAND
+    return "sand";
+#elif APP_UI_THEME_ID == APP_UI_THEME_INK
+    return "ink";
+#elif APP_UI_THEME_ID == APP_UI_THEME_FOREST
+    return "forest";
+#elif APP_UI_THEME_ID == APP_UI_THEME_DUSK
+    return "dusk";
+#elif APP_UI_THEME_ID == APP_UI_THEME_OCEAN
+    return "ocean";
+#elif APP_UI_THEME_ID == APP_UI_THEME_ZEN
+    return "zen";
+#elif APP_UI_THEME_ID == APP_UI_THEME_PULSE
+    return "pulse";
+#elif APP_UI_THEME_ID == APP_UI_THEME_BLOOM
+    return "bloom";
+#elif APP_UI_THEME_ID == APP_UI_THEME_METRO
+    return "metro";
+#else
+    return "unknown";
+#endif
+}
+
+static int sys_feature_built_in(const char *id)
+{
+    if (!id) {
+        return 0;
+    }
+    if (strcmp(id, "Zigbee GW") == 0) {
+        return 1; /* 本 SKU 必编入；就绪见下方 Host 快照 */
+    }
+    if (strcmp(id, "UART0 Zigbee") == 0) {
+        return board_uart0_is_zigbee() ? 1 : 0;
+    }
+    if (strcmp(id, "HA MQTT") == 0) {
+        return APP_FEATURE_HA_MQTT;
+    }
+    if (strcmp(id, "Bemfa MQTT") == 0) {
+        return APP_FEATURE_MQTT;
+    }
+    if (strcmp(id, "BLE") == 0) {
+        return APP_FEATURE_BLE;
+    }
+    if (strcmp(id, "BLE Mesh") == 0) {
+        return APP_FEATURE_MESH;
+    }
+    if (strcmp(id, "Wi-Fi STA") == 0) {
+        return 1;
+    }
+    if (strcmp(id, "Ethernet CH390") == 0) {
+        return board_ethernet_ch390_is_ready() ? 1 : 0;
+    }
+    if (strcmp(id, "ALS/IR") == 0) {
+        return board_als_ready() ? 1 : 0;
+    }
+    if (strcmp(id, "Climate AHT20") == 0) {
+        return hub_climate_ui_available() ? 1 : 0;
+    }
+    if (strcmp(id, "Engineer edit") == 0) {
+        return CONFIG_HUB_UI_ENGINEER_EDIT != 0;
+    }
+    if (strcmp(id, "RS485/Modbus") == 0) {
+        return 0;
+    }
+    return -1;
+}
+
+void hub_build_system(lv_obj_t *parent)
+{
+    const hub_palette_t *p = hub_palette();
+    hub_model_t *m = hub_model();
+    bool zh = m->settings.lang_zh;
+
+    lv_obj_t *shell = hub_shell_create(parent, hub_tr("系统信息", "System"), true);
+    lv_obj_t *body = hub_shell_body(shell);
+
+    lbl(body, hub_tr("产品", "Product"), p->t3, hub_font());
+    sys_kv_row(body, hub_tr("名称", "Name"), APP_SYS_PRODUCT_NAME);
+    sys_kv_row(body, "SKU", APP_SYS_PRODUCT_SKU);
+    sys_kv_row(body, hub_tr("板型", "Board"), APP_SYS_BOARD_NAME);
+    sys_kv_row(body, hub_tr("显示", "Display"), APP_SYS_DISPLAY);
+    sys_kv_row(body, hub_tr("备注", "Note"), zh ? APP_SYS_RELEASE_NOTE_ZH : APP_SYS_RELEASE_NOTE_EN);
+
+    lbl(body, hub_tr("设备 / 固件", "Device / FW"), p->t3, hub_font());
+    {
+        esp_chip_info_t chip;
+        esp_chip_info(&chip);
+        char line[96];
+        const char *model = "ESP32";
+#if CONFIG_IDF_TARGET_ESP32S3
+        model = "ESP32-S3";
+#elif CONFIG_IDF_TARGET_ESP32S2
+        model = "ESP32-S2";
+#elif CONFIG_IDF_TARGET_ESP32C3
+        model = "ESP32-C3";
+#elif CONFIG_IDF_TARGET_ESP32C6
+        model = "ESP32-C6";
+#elif CONFIG_IDF_TARGET_ESP32
+        model = "ESP32";
+#endif
+        uint32_t flash_mb = 0;
+        uint32_t flash_sz = 0;
+        if (esp_flash_get_size(NULL, &flash_sz) == ESP_OK && flash_sz > 0) {
+            flash_mb = flash_sz / (1024u * 1024u);
+        }
+        snprintf(line, sizeof(line), "%s · %dC · rev%d · %luMB", model, chip.cores, chip.revision,
+                 (unsigned long)flash_mb);
+        sys_kv_row(body, hub_tr("芯片", "Chip"), line);
+
+        uint8_t mac[6] = {0};
+        if (esp_read_mac(mac, ESP_MAC_WIFI_STA) != ESP_OK) {
+            (void)esp_read_mac(mac, ESP_MAC_ETH);
+        }
+        snprintf(line, sizeof(line), "%02X:%02X:%02X:%02X:%02X:%02X", mac[0], mac[1], mac[2], mac[3],
+                 mac[4], mac[5]);
+        sys_kv_row(body, "MAC", line);
+
+        char wifi_ip[24] = {0};
+        char eth_ip[24] = {0};
+        bool wifi_ok = wifi_management_is_connected();
+        bool eth_ok = board_ethernet_ch390_get_ip(eth_ip, sizeof(eth_ip));
+        if (wifi_ok) {
+            esp_netif_t *netif = esp_netif_get_handle_from_ifkey("WIFI_STA_DEF");
+            if (netif) {
+                esp_netif_ip_info_t ip;
+                if (esp_netif_get_ip_info(netif, &ip) == ESP_OK) {
+                    snprintf(wifi_ip, sizeof(wifi_ip), IPSTR, IP2STR(&ip.ip));
+                }
+            }
+        }
+        if (wifi_ok && wifi_ip[0]) {
+            snprintf(line, sizeof(line), "%s", wifi_ip);
+        } else if (eth_ok && eth_ip[0]) {
+            snprintf(line, sizeof(line), "ETH %s", eth_ip);
+        } else {
+            snprintf(line, sizeof(line), "%s", hub_tr("未获取", "none"));
+        }
+        sys_kv_row(body, "IP", line);
+
+        const esp_app_desc_t *ad = esp_app_get_description();
+        if (ad && ad->version[0]) {
+            snprintf(line, sizeof(line), "%s · %s", ad->version, sys_theme_name());
+        } else {
+            snprintf(line, sizeof(line), "%s", sys_theme_name());
+        }
+        sys_kv_row(body, hub_tr("版本", "Version"), line);
+        if (ad) {
+            snprintf(line, sizeof(line), "%s %s", ad->date[0] ? ad->date : "?",
+                     ad->time[0] ? ad->time : "");
+            sys_kv_row(body, hub_tr("编译", "Built"), line);
+            if (ad->idf_ver[0]) {
+                sys_kv_row(body, "IDF", ad->idf_ver);
+            }
+        }
+    }
+
+    lbl(body, hub_tr("支持功能", "Features"), p->t3, hub_font());
+    {
+        static const app_sys_feature_row_t feats[] = { APP_SYS_FEATURE_TABLE };
+        for (size_t i = 0; i < sizeof(feats) / sizeof(feats[0]); i++) {
+            const app_sys_feature_row_t *f = &feats[i];
+            if (!f->supported) {
+                continue;
+            }
+            if (strcmp(f->id, "HA MQTT") == 0 && !APP_FEATURE_HA_MQTT) {
+                continue;
+            }
+            if (strcmp(f->id, "Bemfa MQTT") == 0 && !APP_FEATURE_MQTT) {
+                continue;
+            }
+            int built = sys_feature_built_in(f->id);
+            const char *state = (built == 0) ? hub_tr("未编入", "Not built")
+                                             : hub_tr("支持", "On");
+            sys_kv_row(body, f->id, state);
+        }
+    }
+
+    lbl(body, hub_tr("Zigbee Host", "Zigbee Host"), p->t3, hub_font());
+    {
+        char line[64];
+        sys_kv_row(body, "UART0",
+                   board_uart0_is_zigbee() ? "Zigbee" : hub_tr("非 Zigbee", "not Zigbee"));
+        const char *host = !app_zigbee_gw_is_ready()
+                               ? hub_tr("未启动", "idle")
+                               : (app_zigbee_gw_link_ok() ? hub_tr("链路正常", "link OK")
+                                                          : hub_tr("无应答", "no link"));
+        sys_kv_row(body, hub_tr("协调器", "Coordinator"), host);
+
+        snprintf(line, sizeof(line), "%u", (unsigned)app_zigbee_gw_device_count());
+        sys_kv_row(body, hub_tr("设备", "Devices"), line);
+
+        uint16_t left = app_zigbee_gw_join_remaining_s();
+        if (left == 0) {
+            sys_kv_row(body, hub_tr("开窗", "Join"), hub_tr("关闭", "closed"));
+        } else {
+            snprintf(line, sizeof(line), zh ? "%u 秒" : "%us", (unsigned)left);
+            sys_kv_row(body, hub_tr("开窗", "Join"), line);
+        }
+
+        size_t n = 0;
+        const app_zigbee_binding_t *tab = app_zigbee_map_table(&n);
+        unsigned bound = 0;
+        if (tab) {
+            for (size_t i = 0; i < n; i++) {
+                if (tab[i].enabled && tab[i].short_addr) {
+                    bound++;
+                }
+            }
+        }
+        snprintf(line, sizeof(line), "%u", bound);
+        sys_kv_row(body, hub_tr("绑定", "Bound"), line);
+    }
+
+#if APP_FEATURE_HA_MQTT
+    lbl(body, hub_tr("HA 连接", "HA link"), p->t3, hub_font());
+    {
+        bool want = wifi_ha_mqtt_client_user_enabled();
+        bool live = wifi_ha_mqtt_client_is_started();
+        const char *st = !want ? hub_tr("已关闭", "off")
+                               : (live ? hub_tr("已启动", "started") : hub_tr("未连接", "idle"));
+        sys_kv_row(body, hub_tr("状态", "State"), st);
+        sys_kv_row(body, hub_tr("偏好", "Pref"),
+                   want ? hub_tr("启用", "enabled") : hub_tr("停用", "disabled"));
+    }
+#endif
 }
 
 void hub_build_sensor_cal(lv_obj_t *parent)

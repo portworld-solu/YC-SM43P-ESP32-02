@@ -59,6 +59,8 @@ typedef struct {
     uint16_t ias_zone_type; /**< from Zone Enroll; 0 = unknown */
     char name[APP_ZB_DEV_NAME_MAX];
     bool online;
+    /** FreeRTOS ticks of last real presence (join / ZCL / ZDO rsp). 0 = never. */
+    uint32_t last_seen_tick;
 } app_zigbee_dev_t;
 
 /** Unsolicited ZCL report / IAS notification kind. */

@@ -515,24 +515,42 @@ static void do_permit_join(uint8_t sec)
     (void)gui_task_post_lvgl(refresh_cb, NULL);
 }
 
+static size_t count_online_devs(void)
+{
+    size_t n = app_zigbee_gw_device_count();
+    size_t on = 0;
+    for (size_t i = 0; i < n; i++) {
+        const app_zigbee_dev_t *d = app_zigbee_gw_device_at(i);
+        if (d && d->short_addr && d->online) {
+            on++;
+        }
+    }
+    return on;
+}
+
 static void do_discover(void)
 {
     if (ensure_gw() != ESP_OK) {
         return;
     }
     size_t before = app_zigbee_gw_device_count();
+    size_t before_on = count_online_devs();
     esp_err_t err = app_zigbee_gw_refresh_devices();
     app_zigbee_gw_log_devices();
     size_t after = app_zigbee_gw_device_count();
+    size_t after_on = count_online_devs();
     if (!app_zigbee_gw_link_ok()) {
         hub_model_toast("协调器链路断开");
     } else if (err == ESP_OK) {
         char msg[HUB_TOAST_MAX];
         if (before > after) {
-            snprintf(msg, sizeof(msg), "已清除 %u 台离线 · 剩 %u",
-                     (unsigned)(before - after), (unsigned)after);
+            snprintf(msg, sizeof(msg), "已清除 %u 台幽灵 · 在线 %u",
+                     (unsigned)(before - after), (unsigned)after_on);
+        } else if (before_on > after_on) {
+            snprintf(msg, sizeof(msg), "离线隐藏 %u · 在线 %u",
+                     (unsigned)(before_on - after_on), (unsigned)after_on);
         } else {
-            snprintf(msg, sizeof(msg), "在线设备 %u 台", (unsigned)after);
+            snprintf(msg, sizeof(msg), "在线设备 %u 台", (unsigned)after_on);
         }
         hub_model_toast(msg);
     } else {

@@ -420,7 +420,8 @@ static app_zigbee_dev_t *dev_upsert(uint16_t addr, uint8_t ep, uint8_t node_type
         snprintf(d->name, sizeof(d->name), "0x%04X", addr);
     }
 
-    d->online = true;
+    /* Do NOT set online here — child-table / query upserts are not live proof.
+     * Presence is mark_seen() from join, ZCL traffic, or successful ZDO rsp. */
     d->short_addr = addr;
     if (node_type) {
         d->node_type = node_type;
@@ -1858,8 +1859,19 @@ static void ezsp_on_child_join(const uint8_t *p, size_t n)
     uint16_t nwk = (uint16_t)p[8] | ((uint16_t)p[9] << 8);
     bool joining = p[10] != 0;
     uint8_t ntype = (n >= 12) ? p[11] : APP_ZB_NODE_END;
-    if (!joining || nwk == 0 || nwk == 0xFFFE) {
-        ESP_LOGI(TAG, "ZB-RX child leave/ignore NWK=0x%04X", nwk);
+    if (nwk == 0 || nwk == 0xFFFE) {
+        return;
+    }
+    if (!joining) {
+        app_zigbee_dev_t *left = dev_find_addr(nwk);
+        if (left == NULL) {
+            left = dev_find_mac(eui);
+        }
+        if (left) {
+            left->online = false;
+            zb_dev_nvs_save();
+        }
+        ESP_LOGI(TAG, "ZB-RX child leave NWK=0x%04X → offline", nwk);
         return;
     }
     ESP_LOGI(TAG, "ZB-RX childJoin NWK=0x%04X type=%u (end-device child of this TC)", nwk, ntype);
@@ -2551,8 +2563,12 @@ static void zb_dev_mark_seen(uint16_t nwk)
     app_zigbee_dev_t *d = dev_find_addr(nwk);
     if (d) {
         d->online = true;
+        d->last_seen_tick = xTaskGetTickCount();
     }
 }
+
+/** Sleepy / unbound ghost stale after this quiet window (UI refresh prune). */
+#define ZB_SLEEPY_STALE_MS 600000u /* 10 min */
 
 static void zb_dev_remove_nwk(uint16_t nwk)
 {
@@ -2575,12 +2591,23 @@ static void zb_dev_remove_nwk(uint16_t nwk)
     }
 }
 
+static bool zb_dev_is_stale(const app_zigbee_dev_t *d, uint32_t now_tick)
+{
+    if (d == NULL) {
+        return true;
+    }
+    if (d->last_seen_tick == 0) {
+        return true; /* never proven live this boot / after NVS restore */
+    }
+    TickType_t age = now_tick - d->last_seen_tick;
+    return age >= pdMS_TO_TICKS(ZB_SLEEPY_STALE_MS);
+}
+
 /**
  * Probe mains-powered rows with ZDO IEEE_addr_req; drop ghosts that never answer.
- * Sleepy sensors never probed (battery / intermittent).
+ * Sleepy sensors are not IEEE-probed (battery), but UI refresh still ages them out.
  * include_bound=false (background): skip room-bound — avoids ASH storms.
- * include_bound=true  (UI「刷新列表」): also probe bound mains and clear map on miss
- * so room widgets / layout match the live network.
+ * include_bound=true  (UI「刷新列表」): re-prove presence; drop stale ENV/contact ghosts.
  */
 static size_t zb_dev_prune_unreachable(bool include_bound)
 {
@@ -2588,12 +2615,37 @@ static size_t zb_dev_prune_unreachable(bool include_bound)
         return 0;
     }
 
-    /* Fast drop: offline unbound non-sleepy — no air probe needed. */
+    const uint32_t now_tick = xTaskGetTickCount();
+
+    /*
+     * UI refresh: child-table alone ≠ alive (NCP keeps dead end-devices for a long time).
+     * Clear online; only mark_seen() from probe/traffic may restore it.
+     */
+    if (include_bound) {
+        for (size_t i = 0; i < s_dev_n; i++) {
+            s_devs[i].online = false;
+        }
+    }
+
+    /* Fast drop: offline unbound — include stale sleepy on UI refresh. */
     size_t quick = 0;
     for (size_t i = 0; i < s_dev_n;) {
         uint16_t nwk = s_devs[i].short_addr;
-        if (nwk == 0 || s_devs[i].online || dev_is_sleepy_sensor(&s_devs[i]) ||
-            app_zigbee_map_has_addr(nwk)) {
+        if (nwk == 0 || s_devs[i].online) {
+            i++;
+            continue;
+        }
+        if (app_zigbee_map_has_addr(nwk)) {
+            i++;
+            continue;
+        }
+        if (!include_bound && dev_is_sleepy_sensor(&s_devs[i])) {
+            i++;
+            continue;
+        }
+        if (include_bound && dev_is_sleepy_sensor(&s_devs[i]) &&
+            !zb_dev_is_stale(&s_devs[i], now_tick)) {
+            /* Recent report — keep row offline (hidden from join list) for rejoin. */
             i++;
             continue;
         }
@@ -2615,24 +2667,41 @@ static size_t zb_dev_prune_unreachable(bool include_bound)
         if (!include_bound && app_zigbee_map_has_addr(nwk)) {
             continue;
         }
-        /* Bound + already online → keep; only probe offline/unknown. */
-        if (include_bound && s_devs[i].online && app_zigbee_map_has_addr(nwk)) {
+        /* Background: only probe offline. UI refresh already cleared online. */
+        if (!include_bound && s_devs[i].online) {
             continue;
         }
         candidates[nc++] = nwk;
     }
     if (nc == 0) {
-        if (quick > 0) {
+        /* Still age out stale bound sleepy on UI refresh (no mains to probe). */
+        size_t sleepy_rm = 0;
+        if (include_bound) {
+            for (size_t i = 0; i < s_dev_n;) {
+                if (s_devs[i].online || !dev_is_sleepy_sensor(&s_devs[i])) {
+                    i++;
+                    continue;
+                }
+                if (!zb_dev_is_stale(&s_devs[i], now_tick)) {
+                    i++;
+                    continue;
+                }
+                zb_dev_remove_nwk(s_devs[i].short_addr);
+                sleepy_rm++;
+            }
+        }
+        size_t total = quick + sleepy_rm;
+        if (total > 0) {
             zb_dev_nvs_save();
-            ESP_LOGW(TAG, "prune quick-drop %u unbound offline, %u remain", (unsigned)quick,
+            ESP_LOGW(TAG, "prune quick-drop %u (+stale sleepy %u) bound=%d, %u remain",
+                     (unsigned)quick, (unsigned)sleepy_rm, (int)include_bound,
                      (unsigned)s_dev_n);
-            /* Defer UI — caller (discover) posts one coalesced soft refresh. */
             app_zigbee_gw_update_hub_health(s_link_ok, s_link_ok ? 88 : 25, false);
         } else {
             ESP_LOGI(TAG, "prune skip: no mains candidates (%u table, bound=%d)",
                      (unsigned)s_dev_n, (int)include_bound);
         }
-        return quick;
+        return total;
     }
 
     if (ezsp_cmd(EZSP_NETWORK_STATE, NULL, 0, 1500) != ESP_OK) {
@@ -2642,20 +2711,22 @@ static size_t zb_dev_prune_unreachable(bool include_bound)
         }
     }
 
-    /* Only clear online for candidates we will actually probe. */
-    for (size_t i = 0; i < nc; i++) {
-        app_zigbee_dev_t *d = dev_find_addr(candidates[i]);
-        if (d) {
-            d->online = false;
+    /* Probe candidates (already offline when include_bound). */
+    if (!include_bound) {
+        for (size_t i = 0; i < nc; i++) {
+            app_zigbee_dev_t *d = dev_find_addr(candidates[i]);
+            if (d) {
+                d->online = false;
+            }
         }
     }
 
-    ESP_LOGI(TAG, "prune: probing %u unbound candidate(s)", (unsigned)nc);
+    ESP_LOGI(TAG, "prune: probing %u candidate(s) bound=%d", (unsigned)nc, (int)include_bound);
     for (size_t i = 0; i < nc; i++) {
         if (s_ash_nak_seen || s_ash_resync_busy || !s_net_up) {
             ESP_LOGW(TAG, "prune abort — ASH stressed after %u probe(s)", (unsigned)i);
-                break;
-            }
+            break;
+        }
         uint8_t zdo[5] = {s_zdo_seq++, (uint8_t)(candidates[i] & 0xFF),
                           (uint8_t)(candidates[i] >> 8), 0x00, 0x00};
         esp_err_t e =
@@ -2672,15 +2743,29 @@ static size_t zb_dev_prune_unreachable(bool include_bound)
     size_t removed = 0;
     for (size_t i = 0; i < s_dev_n;) {
         uint16_t nwk = s_devs[i].short_addr;
-        if (s_devs[i].online || dev_is_sleepy_sensor(&s_devs[i])) {
+        if (s_devs[i].online) {
             i++;
+            continue;
+        }
+        if (dev_is_sleepy_sensor(&s_devs[i])) {
+            if (!include_bound) {
+                i++;
+                continue;
+            }
+            /* UI refresh: drop stale ENV/contact (powered-off ghosts). */
+            if (!zb_dev_is_stale(&s_devs[i], now_tick)) {
+                i++;
+                continue;
+            }
+            zb_dev_remove_nwk(nwk);
+            removed++;
             continue;
         }
         if (!include_bound && app_zigbee_map_has_addr(nwk)) {
             i++;
             continue;
         }
-        /* Only remove if it was in the candidate set we probed. */
+        /* Mains: only remove if probed this pass. */
         bool probed = false;
         for (size_t c = 0; c < nc; c++) {
             if (candidates[c] == nwk) {
@@ -4128,6 +4213,8 @@ static void ezsp_scan_child_table(void)
     /*
      * getChildData 0x004A — only end-device children of this coordinator.
      * Routers/most bulbs appear only via trustCenterJoinHandler during permit window.
+     * NOTE: NCP keeps powered-off end-devices in the child table for a long time —
+     * upsert here must NOT mark online (dev_upsert no longer does).
      */
     uint8_t child_n = ezsp_parent_child_count();
     if (child_n == 0) {
@@ -4154,14 +4241,15 @@ static void ezsp_scan_child_table(void)
         ESP_LOGI(TAG,
                  "ZB-RX child[%u] NWK=0x%04X type=%u MAC=%02X%02X%02X%02X%02X%02X%02X%02X", i, nwk,
                  ntype, eui[0], eui[1], eui[2], eui[3], eui[4], eui[5], eui[6], eui[7]);
-    (void)dev_upsert(nwk, 1, ntype, eui);
-    enqueue_ep_query(nwk);
+        (void)dev_upsert(nwk, 1, ntype, eui);
+        /* Identity only — do not Active_EP-probe ghosts; wait for live traffic / join. */
         found++;
     }
     if (found > 0) {
         zb_dev_nvs_save();
     }
-    ESP_LOGI(TAG, "child table scan done found=%u / childCount=%u", found, child_n);
+    ESP_LOGI(TAG, "child table scan done found=%u / childCount=%u (online not implied)", found,
+             child_n);
 }
 
 static void pump_pending_queries(int rounds)

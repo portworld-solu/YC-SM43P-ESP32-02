@@ -27,6 +27,7 @@ typedef enum {
     HUB_ROUTE_APPLIANCES,
     HUB_ROUTE_SENSOR_CAL, /**< T/RH sensor offset (settings → System) */
     HUB_ROUTE_STANDBY,
+    HUB_ROUTE_SYSTEM, /**< Settings → 系统信息（产品 / 固件 / Zigbee 快照） */
     HUB_ROUTE_COUNT
 } hub_route_t;
 

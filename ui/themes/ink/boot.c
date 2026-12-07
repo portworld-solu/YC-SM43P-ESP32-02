@@ -20,6 +20,7 @@ void hub_theme_build(lv_obj_t *parent, hub_route_t route)
     case HUB_ROUTE_ENERGY: hub_build_energy(parent); break;
     case HUB_ROUTE_GATEWAY: hub_build_gateway(parent); break;
     case HUB_ROUTE_SETTINGS: hub_build_settings(parent); break;
+    case HUB_ROUTE_SYSTEM: hub_build_system(parent); break;
     case HUB_ROUTE_NETWORK: hub_build_network(parent); break;
     case HUB_ROUTE_SECURITY: hub_build_security(parent); break;
     case HUB_ROUTE_SCHEDULE: hub_build_schedule(parent); break;

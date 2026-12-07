@@ -13,6 +13,7 @@ git clone -b product/zb-gw --single-branch https://github.com/portworld-solu/YC-
 | 文档 | 说明 |
 |------|------|
 | **[docs/PRODUCT_ZB_GW_OVERVIEW.md](docs/PRODUCT_ZB_GW_OVERVIEW.md)** | ★ 与 Hub SDK 差异、合回边界 |
+| [docs/SYSTEM_CONFIG_TABLE.md](docs/SYSTEM_CONFIG_TABLE.md) | 设置 → 系统信息（本 SKU 身份 / Zigbee 快照） |
 | [docs/ZIGBEE_GUIDE.md](docs/ZIGBEE_GUIDE.md) | 入网 SOP / 稳定性红线 |
 | [docs/DEV_API.md](docs/DEV_API.md) | 开发 API |
 

@@ -20,6 +20,8 @@ set(MAIN_REQUIRES
         esp_pm
         esp_http_client
         esp_timer
+        esp_app_format
+        spi_flash
         esp_driver_spi
         esp_driver_gpio
         esp_driver_i2c

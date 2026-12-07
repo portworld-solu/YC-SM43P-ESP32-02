@@ -338,13 +338,18 @@ static void fill_device_list(lv_obj_t *body)
         return;
     }
 
-    mk_lbl_sm(body, hub_tr("已发现设备（点选后分配房间）", "Discovered (tap to assign room)"), p->t3);
-
+    size_t shown = 0;
     for (size_t i = 0; i < n; i++) {
         const app_zigbee_dev_t *d = app_zigbee_gw_device_at(i);
         if (!d || d->short_addr == 0 || !d->online) {
             continue;
         }
+        if (shown == 0) {
+            mk_lbl_sm(body,
+                      hub_tr("在线设备（点选后分配房间）", "Online devices (tap to assign room)"),
+                      p->t3);
+        }
+        shown++;
         hub_wtype_t type = HUB_W_ONOFF;
         char cls_zh[16];
         char cls_en[16];
@@ -459,6 +464,22 @@ static void fill_device_list(lv_obj_t *body)
                 lv_obj_set_width(chip, 48);
             }
         }
+    }
+    if (shown == 0) {
+        lv_obj_t *empty = lv_obj_create(body);
+        lv_obj_remove_style_all(empty);
+        style_card(empty, false);
+        lv_obj_set_width(empty, LV_PCT(100));
+        lv_obj_set_height(empty, 72);
+        lv_obj_set_flex_flow(empty, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(empty, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                              LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_all(empty, 12, 0);
+        mk_lbl(empty, hub_tr("暂无在线设备", "No online devices"), p->t2);
+        mk_lbl_sm(empty,
+                  hub_tr("点「刷新列表」清除离线 · 或「打开网络」入网",
+                         "Refresh to drop offline · or Open net to join"),
+                  p->t3);
     }
 }
 

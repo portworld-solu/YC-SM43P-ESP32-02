@@ -2,13 +2,11 @@
 
 English：[../en/README.md](../en/README.md) · 总入口：[../../README.md](../../README.md)
 
-现场 SOP：[../../sop/README.md](../../sop/README.md)
-
 ## 先读这些
 
 1. [**0. 二次开发怎么开始**](./00_secondary_dev.md)
 2. [**G00. 产品方向**](./G00_directions.md)
-3. [**G01. Modbus + RS485 + LVGL**](./G01_modbus_rs485_lvgl.md) — 代码；接线与点表跟做见 [sop 07](../../sop/zh/07_用屏控RS485设备.md)
+3. [**G01. Modbus + RS485 + LVGL**](./G01_modbus_rs485_lvgl.md)
 4. [**21. ALS / Zigbee / RTC**](./21_als_zigbee_rtc.md) · [UART0 HOWTO](../../HOWTO_SWITCH_RS485_ZIGBEE.md)
 5. 函数表：[DEV_API.md](../../DEV_API.md)
 
@@ -24,7 +22,7 @@ UART0 **默认 RS485**，与 Zigbee **互斥**。网关整机用分支 `product/
 | [G03](./G03_ble_local.md) | 近场 BLE |
 | [G04](./G04_eth_rs485_gateway.md) | ETH + RS485 |
 | [G05](./G05_full_fusion.md) | 多入口融合 |
-| [G07](./G07_theme_parity_checklist.md) | 主题对齐（换皮跟做见 [sop 06](../../sop/zh/06_操作界面修改_换皮.md)） |
+| [G07](./G07_theme_parity_checklist.md) | 主题对齐 |
 
 ## 查阅（按需打开，不是阅读顺序）
 

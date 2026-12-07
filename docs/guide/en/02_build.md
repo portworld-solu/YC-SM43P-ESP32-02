@@ -12,7 +12,7 @@ idf.py build
 idf.py -p COMx flash monitor
 ```
 
-Field SOP: [sop 01](../../sop/en/01_Flash_programming_method_direct.md).
+Flash commands: repo-root README Quick start.
 
 RS485 uses UART0: set the console to **USB Serial/JTAG**, or override pins via `app_rs485_config_t`. On this board UART0 is also exclusive with Zigbee — [HOWTO](../../HOWTO_SWITCH_RS485_ZIGBEE.md).
 

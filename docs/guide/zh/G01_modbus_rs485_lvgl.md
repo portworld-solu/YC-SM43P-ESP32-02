@@ -182,4 +182,4 @@ app_bus_bridge_set_poll_enable(true);
 
 技术细节：[RS485](./10_gpio_rs485.md) · [Modbus](./11_modbus.md) · [Hub](./15_hub.md) · [gui_task](./14_gui_task.md)
 
-现场跟做（点表 / 接线）：[sop 07](../../sop/zh/07_用屏控RS485设备.md)
+点表：`main/app/app_modbus_map_config.h`。接线见 [BOARD_PINOUT.md](../../BOARD_PINOUT.md)。

@@ -49,7 +49,7 @@
 
 | 阶段 | 目标 | 文档 |
 |------|------|------|
-| Day 0 | 编译烧录，确认图标与触摸 | [sop 01 烧录](../../sop/zh/01_Flash程序烧录方式_直接烧录.md) |
+| Day 0 | 编译烧录，确认图标与触摸 | 仓库根 README Quick start · [02 编译](./02_build.md) |
 | Day 1 | 只改主题配色 / 一个按钮 toast | [Hub 模型与 UI](./15_hub.md) |
 | Day 2 | 跨线程改 label | [跨线程 GUI](./14_gui_task.md) |
 | Day 3 | 跑通 RS485（确认 mux 在 485） | [GPIO_OUT / RS485](./10_gpio_rs485.md) · [HOWTO](../../HOWTO_SWITCH_RS485_ZIGBEE.md) |

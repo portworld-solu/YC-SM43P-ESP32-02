@@ -11,7 +11,6 @@
 | [THEME_EN.md](./THEME_EN.md) | English edition |
 | [G01](./zh/G01_modbus_rs485_lvgl.md) | 屏控 RS485/Modbus 代码 |
 | [G00](./zh/G00_directions.md) | 产品方向 |
-| [sop/](../sop/README.md) | 开箱跟做 |
 | [HOWTO](../HOWTO_SWITCH_RS485_ZIGBEE.md) | 本板 RS485 ↔ Zigbee |
 
 ---
@@ -111,7 +110,6 @@ SM-43P-ESP32-S3-02/                 # git clone，分支 main
 ├── README.md
 ├── docs/
 │   ├── README.md                  # 文档总入口
-│   ├── sop/                       # 现场 SOP
 │   └── guide/                     # 二次开发（本文在此）
 │       ├── THEME.md
 │       └── zh|en/
@@ -553,7 +551,6 @@ SM-43P-ESP32-S3-02/
   docs/guide/THEME_EN.md     # English overview
   docs/guide/zh/                 # 分章 + G00–G07 + 第 21 章
   docs/HOWTO_SWITCH_RS485_ZIGBEE.md  # UART0 切换
-  docs/sop/       # 开箱 SOP
   main/STRUCTURE.md                  # 开放层代码目录
   main/app_ui_theme_select.h
   main/app/app_api.h                 # 开放外设总入口

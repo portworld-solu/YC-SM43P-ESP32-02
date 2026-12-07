@@ -13,7 +13,7 @@ Open-source ESP-IDF Hub firmware for the **S3-02** board: RGB/GT911 bring-up, Wi
 
 不要把本仓的 `sdkconfig.board.yc_s3_02.defaults` 合回第一代仓库。
 
-文档：[docs/README.md](docs/README.md)（现场 [sop](docs/sop/README.md) · 二次开发 [guide](docs/guide/README.md)）· 引脚：[docs/BOARD_PINOUT.md](docs/BOARD_PINOUT.md) · **分支：** [docs/BRANCHES.md](docs/BRANCHES.md)
+文档：[docs/README.md](docs/README.md) · 二次开发：[docs/guide/README.md](docs/guide/README.md) · 引脚：[docs/BOARD_PINOUT.md](docs/BOARD_PINOUT.md) · **分支：** [docs/BRANCHES.md](docs/BRANCHES.md)
 
 ---
 

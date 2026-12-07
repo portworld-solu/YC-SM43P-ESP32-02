@@ -2,13 +2,11 @@
 
 中文：[../zh/README.md](../zh/README.md) · Doc index: [../../README.md](../../README.md)
 
-Field SOP: [../../sop/README.md](../../sop/README.md)
-
 ## Start here
 
 1. [**0. Getting started**](./00_secondary_dev.md)
 2. [**G00. Product directions**](./G00_directions.md)
-3. [**G01. Modbus + RS485 + LVGL**](./G01_modbus_rs485_lvgl.md) — code; field steps: [sop 07](../../sop/en/07_Control_devices_over_RS485.md)
+3. [**G01. Modbus + RS485 + LVGL**](./G01_modbus_rs485_lvgl.md)
 4. [**21. ALS / Zigbee / RTC**](./21_als_zigbee_rtc.md) · [UART0 HOWTO](../../HOWTO_SWITCH_RS485_ZIGBEE.md)
 5. API table: [DEV_API.md](../../DEV_API.md)
 

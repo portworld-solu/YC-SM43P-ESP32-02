@@ -32,7 +32,7 @@ NCA9555 的 **GPIO_SW（P1.2）** 经三极管 Q2 **反相** 后驱动开关脚 
 board_uart0_claim_rs485();
 ```
 
-效果：模拟开关切到 NO、Zigbee 射频断电。此时按 [sop 第 7 篇](sop/zh/07_用屏控RS485设备.md) 接 A/B 即可控 485 设备。
+效果：模拟开关切到 NO、Zigbee 射频断电。此时按 [G01](guide/zh/G01_modbus_rs485_lvgl.md) 接 A/B 即可控 485 设备。
 
 串口日志类似：
 
@@ -162,4 +162,4 @@ if (board_uart0_is_zigbee()) {
 | `components/board_bsp/src/board_io_expander.c` | `GPIO_SW` 电平 |
 | `main/main.c` | 开机默认 `claim_rs485` |
 
-现场 SOP：[sop/zh/08_Zigbee与RS485切换.md](sop/zh/08_Zigbee与RS485切换.md)
+API 分章：[guide/zh/21_als_zigbee_rtc.md](guide/zh/21_als_zigbee_rtc.md)

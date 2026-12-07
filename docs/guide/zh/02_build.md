@@ -12,7 +12,7 @@ idf.py build
 idf.py -p COMx flash monitor
 ```
 
-开箱步骤：[sop 01 烧录](../../sop/zh/01_Flash程序烧录方式_直接烧录.md)。
+烧录命令见仓库根 README Quick start。
 
 RS485 占用 UART0：控制台用 **USB Serial/JTAG**，或 `app_rs485_config_t` 换口。本板 UART0 还与 Zigbee 互斥，见 [HOWTO](../../HOWTO_SWITCH_RS485_ZIGBEE.md)。
 

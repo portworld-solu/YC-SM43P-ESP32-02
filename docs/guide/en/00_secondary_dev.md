@@ -47,7 +47,7 @@ Board constraint: **UART0 is muxed (GT4157) between RS485 and Zigbee** (RS485 de
 
 | Stage | Goal | Doc |
 |-------|------|-----|
-| Day 0 | Build, flash, icons + touch | [sop 01](../../sop/en/01_Flash_programming_method_direct.md) |
+| Day 0 | Build, flash, icons + touch | Repo-root README Quick start · [02 Build](./02_build.md) |
 | Day 1 | Theme colors / one toast | [Hub UI](./15_hub.md) |
 | Day 2 | Cross-thread labels | [GUI task](./14_gui_task.md) |
 | Day 3 | RS485 with mux on 485 | [RS485](./10_gpio_rs485.md) · [HOWTO](../../HOWTO_SWITCH_RS485_ZIGBEE.md) |

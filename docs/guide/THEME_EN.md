@@ -11,7 +11,6 @@ Treat this directory as a **standalone ESP-IDF project**. Do not mix it with the
 | [THEME.md](./THEME.md) | Chinese edition |
 | [G01](./en/G01_modbus_rs485_lvgl.md) | Panel + RS485/Modbus (code) |
 | [G00](./en/G00_directions.md) | Product directions |
-| [sop/](../sop/README.md) | Field SOP |
 | [HOWTO](../HOWTO_SWITCH_RS485_ZIGBEE.md) | RS485 ↔ Zigbee on this board |
 
 ---
@@ -115,7 +114,6 @@ SM-43P-ESP32-S3-02/                 # git clone, branch main
 ├── README.md
 ├── docs/
 │   ├── README.md                  # doc index
-│   ├── sop/                       # field SOP
 │   └── guide/                     # secondary-dev (this file)
 │       ├── THEME_EN.md
 │       └── zh|en/

@@ -181,4 +181,4 @@ Editable table: `main/app/app_modbus_map_config.h`.
 
 Details: [RS485](./10_gpio_rs485.md) · [Modbus](./11_modbus.md) · [Hub](./15_hub.md) · [gui_task](./14_gui_task.md)
 
-Field SOP (map + wiring): [sop 07](../../sop/en/07_Control_devices_over_RS485.md)
+Map: `main/app/app_modbus_map_config.h`. Wiring: [BOARD_PINOUT.md](../../BOARD_PINOUT.md).

@@ -3,7 +3,7 @@
  * @brief Copy to main/app/app_bus_bridge.c and add to MAIN_SRCS for Modbus+LVGL bridge.
  *
  * Pattern: LVGL/theme posts jobs → worker task talks Modbus on RS485.
- * See docs/api_guide/zh/guides/G01_modbus_rs485_lvgl.md
+ * See docs/guide/zh/G01_modbus_rs485_lvgl.md
  */
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"

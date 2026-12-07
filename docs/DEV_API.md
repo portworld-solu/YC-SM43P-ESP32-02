@@ -1,6 +1,6 @@
 # YC-S3-02 开发 API 全集
 
-面向二次开发 / 联调。命名为 `board_*` / `app_*`（本仓无测试台 `frame_init`）。分章说明见 [api_guide](./api_guide/zh/README.md)；UART0 切换见 [HOWTO](./HOWTO_SWITCH_RS485_ZIGBEE.md)。
+面向二次开发 / 联调。命名为 `board_*` / `app_*`（本仓无测试台 `frame_init`）。分章说明见 [guide](./guide/zh/README.md)；UART0 切换见 [HOWTO](./HOWTO_SWITCH_RS485_ZIGBEE.md)。
 
 **入口头文件**
 

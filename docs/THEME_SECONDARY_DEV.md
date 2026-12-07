@@ -12,7 +12,6 @@
 | [api_guide/zh/guides/G01_modbus_rs485_lvgl.md](./api_guide/zh/guides/G01_modbus_rs485_lvgl.md) | **屏控 RS485/Modbus 实战**（最常跟） |
 | [api_guide/zh/guides/G00_directions.md](./api_guide/zh/guides/G00_directions.md) | 7 种产品融合方向选型 |
 | [api_guide/zh/guides/G07_theme_parity_checklist.md](./api_guide/zh/guides/G07_theme_parity_checklist.md) | **主题对齐清单**（以 slate 为参考改其它主题） |
-| [api_guide/zh/AI_DEV.md](./api_guide/zh/AI_DEV.md) | 结合 Cursor / ChatGPT 协作（含红线） |
 
 English API guide: [api_guide/en/README.md](./api_guide/en/README.md)
 
@@ -581,4 +580,4 @@ customer_sdk/
 
 完成以上步骤后，即可完成 UI 定制、温湿度校准、RS485 扩展，并按需直接修改板级 / 云 / 蓝牙源码。
 
-使用 AI 协助时：置顶 [AI_CONTEXT.md](./api_guide/zh/AI_CONTEXT.md)，工作流见 [AI_DEV.md](./api_guide/zh/AI_DEV.md)。
+总线不要在 LVGL 回调里阻塞；设备态走 `hub_model`。完整 API：[DEV_API.md](./DEV_API.md)。

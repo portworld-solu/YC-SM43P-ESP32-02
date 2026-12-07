@@ -99,7 +99,6 @@
 
 ## 5. 下一步
 
-- 想用 **AI（Cursor/ChatGPT）辅助开发**？→ [AI 协作指南](./AI_DEV.md)（先置顶 [AI_CONTEXT](./AI_CONTEXT.md)）  
 - 只想控 RS485 设备？→ [G01 Modbus+RS485+LVGL](./guides/G01_modbus_rs485_lvgl.md)  
 - 想做云中控？→ [G02 Wi-Fi+MQTT+Hub](./guides/G02_wifi_mqtt_panel.md)  
 - 想看还有哪些产品形态？→ [G00 开发方向总览](./guides/G00_directions.md)

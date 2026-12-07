@@ -28,7 +28,6 @@ Board drivers live outside `main`:
 - `config/sdkconfig.board.yc_s3_02.defaults` — YC-S3-02 panel & pins  
 - `docs/BOARD_PINOUT.md` — pin table  
 - `docs/BOARD_YC_S3_02_ADAPT.md` — hardware adapt  
-- `docs/ANALYSIS_OPTIMIZATION.md` — design analysis  
 - `docs/ARCHITECTURE_EN.md` — full architecture map  
 
 ## Find a file

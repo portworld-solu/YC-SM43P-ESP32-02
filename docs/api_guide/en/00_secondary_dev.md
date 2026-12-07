@@ -52,8 +52,6 @@ Common includes:
 | Day 5 | **LVGL button → Modbus write** | [G01 guide](./guides/G01_modbus_rs485_lvgl.md) |
 | Day 6+ | Pick a fusion direction | [G00 directions](./guides/G00_directions.md) |
 
-Using AI tools? → [AI-assisted development](./AI_DEV.md) (pin [AI_CONTEXT](./AI_CONTEXT.md) first).
-
 ---
 
 ## 3. Three valid approaches

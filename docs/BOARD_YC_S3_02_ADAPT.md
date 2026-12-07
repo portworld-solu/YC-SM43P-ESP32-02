@@ -1,7 +1,6 @@
 # YC-S3-02 适配说明（customer_sdk_yc_s3_02）
 
-本文件属于**独立中性工程** `customer_sdk_yc_s3_02`（不修改旧板 `customer_sdk`）。  
-对照 `esp32_s3_frame/docs/BOARD_YC_S3_02.md`，对齐新板电路与外设。分析见 [ANALYSIS_OPTIMIZATION.md](./ANALYSIS_OPTIMIZATION.md)。
+本文件属于 **YC-S3-02** Hub SDK（GitHub 分支 `main`）。不要把本板 `sdkconfig.board.yc_s3_02.defaults` 合回第一代仓 [YC-SM43P-ESP32-S3](https://github.com/portworld-solu/YC-SM43P-ESP32-S3)。
 
 ## 相对旧 SM43P 的硬件变更
 

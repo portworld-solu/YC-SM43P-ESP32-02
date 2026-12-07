@@ -11,7 +11,6 @@ Treat this directory as a **standalone ESP-IDF project**. Do not mix it with the
 | [api_guide/en/00_secondary_dev.md](./api_guide/en/00_secondary_dev.md) | Mental model + three development styles + learning path |
 | [api_guide/en/guides/G01_modbus_rs485_lvgl.md](./api_guide/en/guides/G01_modbus_rs485_lvgl.md) | **Panel + RS485/Modbus hands-on** (most common) |
 | [api_guide/en/guides/G00_directions.md](./api_guide/en/guides/G00_directions.md) | Seven product fusion directions |
-| [api_guide/en/AI_DEV.md](./api_guide/en/AI_DEV.md) | Cursor / ChatGPT collaboration (incl. red lines) |
 
 Chinese API guide: [api_guide/zh/README.md](./api_guide/zh/README.md)
 
@@ -583,4 +582,4 @@ customer_sdk/
 
 After these steps you can customize UI, calibrate T/H, extend RS485 field control, and optionally edit board / cloud / BT sources in place.
 
-When using AI assistants: pin [AI_CONTEXT.md](./api_guide/en/AI_CONTEXT.md); workflow in [AI_DEV.md](./api_guide/en/AI_DEV.md).
+Do not block buses inside LVGL callbacks; device state goes through `hub_model`. Full API: [DEV_API.md](./DEV_API.md).

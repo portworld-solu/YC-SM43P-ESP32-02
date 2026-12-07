@@ -16,4 +16,4 @@ git clone -b product/zb-gw --single-branch https://github.com/portworld-solu/SM-
 UART0 is claimed for Zigbee (ASH/EZSP, fallback `0xFE`). Do **not** merge this branch into `main`. Board-level pin fixes: cherry-pick BSP only.
 
 Product docs in this tree: `docs/PRODUCT_ZB_GW_OVERVIEW.md`, `docs/ZIGBEE_GUIDE.md`.  
-Branch map (on `main`): `docs/BRANCHES.md`. Git recipes (on `main`): `docs/GIT_WORKFLOWS.md`.
+Branch map (on `main`): `docs/BRANCHES.md`.

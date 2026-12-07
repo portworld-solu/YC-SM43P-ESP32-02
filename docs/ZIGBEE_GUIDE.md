@@ -3,9 +3,7 @@
 面向产品联调、二次开发与排障。配套阅读：
 
 - [PRODUCT_ZB_GW_OVERVIEW.md](./PRODUCT_ZB_GW_OVERVIEW.md) §4 — Zigbee **工作方式**总述（角色 / 上电 / 入网 / 控制 / 持久化）
-- [ANALYSIS_OPTIMIZATION.md](./ANALYSIS_OPTIMIZATION.md) — 演进与实验记录
 - [DEV_API.md](./DEV_API.md) — API 表
-- [AGENTS.md](../AGENTS.md) — 实现红线
 
 ---
 
@@ -315,10 +313,8 @@ mux→Zigbee + RF 上电 + nRST
 |------|------|
 | [PRODUCT_ZB_GW_OVERVIEW.md](./PRODUCT_ZB_GW_OVERVIEW.md) §4 | Zigbee 工作方式总述 |
 | 本文 | 功能、启用、入网 SOP、踩坑与红线 |
-| [ANALYSIS_OPTIMIZATION.md](./ANALYSIS_OPTIMIZATION.md) | 详细演进与实验记录 |
 | [DEV_API.md](./DEV_API.md) | API 全集 |
 | [BOARD_PINOUT.md](./BOARD_PINOUT.md) | 硬件脚 |
-| [AGENTS.md](../AGENTS.md) | Agent / 实现约束 |
 
 Silicon 公开参考：
 

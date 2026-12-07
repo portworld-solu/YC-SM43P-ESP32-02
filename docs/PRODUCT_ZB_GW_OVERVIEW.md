@@ -5,9 +5,7 @@
 | 配套文档 | 用途 |
 |----------|------|
 | [ZIGBEE_GUIDE.md](./ZIGBEE_GUIDE.md) | 入网 SOP、设备分类、踩坑表、稳定性红线 |
-| [ANALYSIS_OPTIMIZATION.md](./ANALYSIS_OPTIMIZATION.md) | 协议演进与实验记录 |
 | [DEV_API.md](./DEV_API.md) | API 全集 |
-| [AGENTS.md](../AGENTS.md) | 实现硬规则 |
 
 ---
 
@@ -21,12 +19,13 @@
 | 硬约束 | UART0 上 RS485 与 Zigbee **互斥**；本产品 **永久占用 UART0 → Zigbee** |
 | 合回策略 | **禁止**把本工程的 Zigbee 网关默认配置 / 产品行为合回中性树 |
 
-仓库关系：
+仓库关系（同一 GitHub 仓的分支）：
 
 ```text
-customer_sdk/                 ← 旧板 SM43P 中性 SDK（更早）
-customer_sdk_yc_s3_02/        ← YC-S3-02 中性：RS485/Modbus 为主，Zigbee 仅短时 probe
-customer_sdk_yc_s3_02_zb_gw/  ← 本工程：Zigbee 网关产品路径（本文）
+YC-SM43P-ESP32-S3                 ← 第一代板 Hub SDK
+SM-43P-ESP32-S3-02  main          ← YC-S3-02 Hub SDK（RS485 默认）
+SM-43P-ESP32-S3-02  product/zb-gw ← 本工程：Zigbee 网关
+SM-43P-ESP32-S3-02  product/efc   ← LVGL9 EFC / GIF 演示
 ```
 
 ---
@@ -344,7 +343,7 @@ LVGL 回调
 7. **共存**：入网期只停 Wi‑Fi 后台扫描，不停整机 Wi‑Fi radio。
 8. **情景编辑**：编辑只改 RAM；离开后再后台写 NVS，避免 Flash 卡顿撕裂 UI。
 
-实现红线摘要见根目录 [AGENTS.md](../AGENTS.md)。
+实现红线见 [ZIGBEE_GUIDE.md](./ZIGBEE_GUIDE.md)。
 
 ---
 
@@ -381,7 +380,6 @@ RS485 在本默认下 **不编译进产品路径**；若强行打开会与 Zigbe
 ### 7.2 构建与整包
 
 ```powershell
-cd e:\show\lvglframe\customer_sdk_yc_s3_02_zb_gw
 idf.py set-target esp32s3
 idf.py build
 idf.py -p COMx flash monitor
@@ -401,13 +399,10 @@ release/yc_s3_02_zb_gw_full_16MB.bin
 
 | 文档 | 用途 |
 |------|------|
-| **本文** `PRODUCT_ZB_GW_OVERVIEW.md` | 与中性差异、改动总览、**§4 Zigbee 工作方式**、合回边界 |
+| **本文** `PRODUCT_ZB_GW_OVERVIEW.md` | 与 Hub SDK 差异、**§4 Zigbee 工作方式**、合回边界 |
 | [ZIGBEE_GUIDE.md](./ZIGBEE_GUIDE.md) | 入网 SOP、设备分类、稳定性红线 |
-| [ANALYSIS_OPTIMIZATION.md](./ANALYSIS_OPTIMIZATION.md) | 为什么分叉、协议/共存实验记录 |
 | [DEV_API.md](./DEV_API.md) | 二次开发 API |
-| [AGENTS.md](../AGENTS.md) | 给 Agent / 维护者的硬规则 |
 | [BOARD_PINOUT.md](./BOARD_PINOUT.md) | 引脚与 mux |
-| 中性树 README / DEV_API | 仅作「共享底板」对照，勿当本产品默认 |
 
 ---
 
@@ -416,7 +411,7 @@ release/yc_s3_02_zb_gw_full_16MB.bin
 1. **中性 SDK** 继续服务「RS485 / Modbus / 短时 Zigbee probe」客户。
 2. **本工程** 只演进网关产品：Host 稳定性、map/UI、情景、共存、交付镜像。
 3. 板级 bugfix（CH390 / ALS / 触摸）可两边各自 cherry-pick，但 **不要** 把 `ZIGBEE_GW=y`、关 RS485、空房规则、Host 栈默认合回中性。
-4. 改 UART / 入网 / 轮询前必读 `AGENTS.md` 与 `ZIGBEE_GUIDE.md` 红线。
+4. 改 UART / 入网 / 轮询前必读 `ZIGBEE_GUIDE.md` 红线。
 
 ---
 

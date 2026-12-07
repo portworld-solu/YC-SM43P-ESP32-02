@@ -1,0 +1,11 @@
+# Overlay: enable local Home Assistant MQTT (panel UI path).
+# Usage (PowerShell):
+#   $env:SDKCONFIG_DEFAULTS="sdkconfig.defaults;config/sdkconfig.ha_mqtt.defaults"
+#   idf.py reconfigure build
+# Or enable via idf.py menuconfig → App features → Home Assistant MQTT
+
+CONFIG_APP_FEATURE_HA_MQTT=y
+# CONFIG_APP_FEATURE_MQTT is not set
+# 按现场 HA/Mosquitto IP 修改（示例为当前实验室 HA）
+CONFIG_APP_HA_MQTT_URI="mqtt://192.168.3.136:1883"
+CONFIG_APP_HA_MQTT_DEVICE_ID="sm43p"

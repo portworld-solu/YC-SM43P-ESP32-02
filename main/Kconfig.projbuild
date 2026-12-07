@@ -1,0 +1,412 @@
+# Customer SDK application Kconfig (open-source board pin map included).
+
+# Safety stubs if component-manager still evaluates LVGL9 optional codec rules.
+menu "LVGL9 codec stubs (keep off on LVGL 8.4)"
+
+    config LV_USE_LIBJPEG_TURBO
+        bool "Stub: LV_USE_LIBJPEG_TURBO (LVGL9 only)"
+        default n
+
+    config LV_USE_LIBPNG
+        bool "Stub: LV_USE_LIBPNG (LVGL9 only)"
+        default n
+
+    config LV_USE_LZ4
+        bool "Stub: LV_USE_LZ4 (LVGL9 only)"
+        default n
+
+    config LV_USE_LZ4_INTERNAL
+        bool "Stub: LV_USE_LZ4_INTERNAL (LVGL9 only)"
+        default n
+
+endmenu
+
+menu "Board: RGB LCD pin mapping"
+
+    comment "RGB data lines (DATA0=LSB). Defaults: B1-B5,G0-G5,R1-R5"
+    comment "DATA0-4=B(5,45,48,47,21) DATA5-10=G(14,13,12,11,10,9)"
+    comment "DATA11-15=R(46,3,8,18,17)"
+
+    config BOARD_LCD_DATA0_GPIO
+        int "DATA0 GPIO (B1)"
+        default 5
+        range 0 48
+    config BOARD_LCD_DATA1_GPIO
+        int "DATA1 GPIO (B2)"
+        default 45
+        range 0 48
+    config BOARD_LCD_DATA2_GPIO
+        int "DATA2 GPIO (B3)"
+        default 48
+        range 0 48
+    config BOARD_LCD_DATA3_GPIO
+        int "DATA3 GPIO (B4)"
+        default 47
+        range 0 48
+    config BOARD_LCD_DATA4_GPIO
+        int "DATA4 GPIO (B5)"
+        default 21
+        range 0 48
+    config BOARD_LCD_DATA5_GPIO
+        int "DATA5 GPIO (G0)"
+        default 14
+        range 0 48
+    config BOARD_LCD_DATA6_GPIO
+        int "DATA6 GPIO (G1)"
+        default 13
+        range 0 48
+    config BOARD_LCD_DATA7_GPIO
+        int "DATA7 GPIO (G2)"
+        default 12
+        range 0 48
+    config BOARD_LCD_DATA8_GPIO
+        int "DATA8 GPIO (G3)"
+        default 11
+        range 0 48
+    config BOARD_LCD_DATA9_GPIO
+        int "DATA9 GPIO (G4)"
+        default 10
+        range 0 48
+    config BOARD_LCD_DATA10_GPIO
+        int "DATA10 GPIO (G5)"
+        default 9
+        range 0 48
+    config BOARD_LCD_DATA11_GPIO
+        int "DATA11 GPIO (R1)"
+        default 46
+        range 0 48
+    config BOARD_LCD_DATA12_GPIO
+        int "DATA12 GPIO (R2)"
+        default 3
+        range 0 48
+    config BOARD_LCD_DATA13_GPIO
+        int "DATA13 GPIO (R3)"
+        default 8
+        range 0 48
+    config BOARD_LCD_DATA14_GPIO
+        int "DATA14 GPIO (R4)"
+        default 18
+        range 0 48
+    config BOARD_LCD_DATA15_GPIO
+        int "DATA15 GPIO (R5)"
+        default 17
+        range 0 48
+
+    comment "RGB sync / control signals"
+
+    config BOARD_LCD_VSYNC_GPIO
+        int "VSYNC GPIO"
+        default 39
+        range 0 48
+    config BOARD_LCD_HSYNC_GPIO
+        int "HSYNC GPIO"
+        default 38
+        range 0 48
+    config BOARD_LCD_DE_GPIO
+        int "DE GPIO"
+        default 40
+        range 0 48
+    config BOARD_LCD_PCLK_GPIO
+        int "PCLK GPIO"
+        default 41
+        range 0 48
+
+    config BOARD_LCD_DISP_GPIO
+        int "DISP/LCD_EN GPIO (-1 = not used)"
+        default -1
+        range -1 48
+
+endmenu
+
+menu "Board: CH390 SPI Ethernet"
+
+    config BOARD_ETH_CH390_ENABLE
+        bool "Enable WCH CH390 Ethernet (SPI)"
+        default y
+
+    choice BOARD_ETH_CH390_SPI_HOST_CHOICE
+        prompt "SPI peripheral"
+        depends on BOARD_ETH_CH390_ENABLE
+        default BOARD_ETH_CH390_SPI_HOST_SPI3
+
+        config BOARD_ETH_CH390_SPI_HOST_SPI2
+            bool "SPI2_HOST"
+
+        config BOARD_ETH_CH390_SPI_HOST_SPI3
+            bool "SPI3_HOST"
+    endchoice
+
+    config BOARD_ETH_CH390_SPI_MISO_PIN
+        int "SPI MISO GPIO (-1 = skip init)"
+        depends on BOARD_ETH_CH390_ENABLE
+        default 1
+        range -1 48
+
+    config BOARD_ETH_CH390_SPI_MOSI_PIN
+        int "SPI MOSI GPIO (-1 = skip init)"
+        depends on BOARD_ETH_CH390_ENABLE
+        default 2
+        range -1 48
+
+    config BOARD_ETH_CH390_SPI_SCLK_PIN
+        int "SPI SCLK GPIO (-1 = skip init)"
+        depends on BOARD_ETH_CH390_ENABLE
+        default 42
+        range -1 48
+
+    config BOARD_ETH_CH390_CS_VIA_IO_EXPANDER
+        bool "CH390 SPI CS on NCA9555 (legacy boards)"
+        depends on BOARD_ETH_CH390_ENABLE && BOARD_IO_EXPANDER_ENABLE
+        default n
+        help
+            旧板 CS=扩展器 P0.5。YC-S3-02 新板 CS/INT 对调后 CS=MCU GPIO6，请关闭。
+
+    config BOARD_ETH_CH390_SPI_CS_PIN
+        int "SPI CS GPIO (-1 = skip)"
+        depends on BOARD_ETH_CH390_ENABLE && !BOARD_ETH_CH390_CS_VIA_IO_EXPANDER
+        default 6
+        range -1 48
+        help
+            新板：CS = GPIO6（原 INT 脚）；INT 改到 NCA9555 P0.5。
+
+    config BOARD_ETH_CH390_RST_VIA_IO_EXPANDER
+        bool "CH390 reset on NCA9555 P0.7"
+        depends on BOARD_ETH_CH390_ENABLE && BOARD_IO_EXPANDER_ENABLE
+        default y
+
+    config BOARD_ETH_CH390_INT_VIA_IO_EXPANDER
+        bool "CH390 INT on NCA9555 P0.5 (use SPI polling)"
+        depends on BOARD_ETH_CH390_ENABLE && BOARD_IO_EXPANDER_ENABLE
+        default y
+        help
+            新板 INT 在扩展器，无法走 MCU GPIO ISR；启用后强制轮询收包。
+
+    config BOARD_ETH_CH390_INT_PIN
+        int "CH390 INT MCU GPIO (-1 = polling)"
+        depends on BOARD_ETH_CH390_ENABLE && !BOARD_ETH_CH390_INT_VIA_IO_EXPANDER
+        default -1
+        range -1 48
+
+    config BOARD_ETH_CH390_POLL_PERIOD_MS
+        int "RX poll period (ms) when INT on expander or INT GPIO=-1"
+        depends on BOARD_ETH_CH390_ENABLE
+        default 20
+        range 1 500
+
+    config BOARD_ETH_CH390_SPI_CLOCK_MHZ
+        int "SPI clock (MHz)"
+        depends on BOARD_ETH_CH390_ENABLE
+        default 4
+        range 1 40
+
+endmenu
+
+menu "Wi-Fi station"
+
+    config APP_WIFI_STA_DISABLE_PS
+        bool "Disable modem power-save (WIFI_PS_NONE) for a more stable STA link"
+        default y
+
+    config APP_WIFI_AUTO_CONNECT_ON_BOOT
+        bool "Auto-connect saved SSID from NVS after wifi_management_start"
+        default y
+
+endmenu
+
+menu "App features"
+
+    config APP_USE_SPIFFS_UI_ASSETS
+        bool "Load UI PNG assets from SPIFFS (smaller firmware .bin)"
+        default y
+
+    config APP_FEATURE_MQTT
+        bool "Enable Bemfa MQTT cloud client"
+        default n
+        help
+            Phone/Bemfa cloud. For Home Assistant local control + on-panel LVGL
+            display, prefer APP_FEATURE_HA_MQTT and disable this to avoid dual clouds.
+
+    config APP_FEATURE_HA_MQTT
+        bool "Enable Home Assistant MQTT (local broker, drives LVGL UI)"
+        default y
+        help
+            Connect to Mosquitto after GOT_IP. HA can toggle hub widgets, show
+            toast text on the panel, and apply scenes. This is the supported way
+            to control the SM43P screen from Home Assistant.
+            ESPHome firmware on this board cannot drive the RGB/LVGL panel.
+
+    config APP_HA_MQTT_URI
+        string "HA MQTT broker URI"
+        depends on APP_FEATURE_HA_MQTT
+        default "mqtt://homeassistant.local:1883"
+        help
+            Examples: mqtt://192.168.1.50:1883
+
+    config APP_HA_MQTT_USER
+        string "HA MQTT username"
+        depends on APP_FEATURE_HA_MQTT
+        default ""
+
+    config APP_HA_MQTT_PASSWORD
+        string "HA MQTT password"
+        depends on APP_FEATURE_HA_MQTT
+        default ""
+
+    config APP_HA_MQTT_DEVICE_ID
+        string "HA MQTT device id (topic prefix)"
+        depends on APP_FEATURE_HA_MQTT
+        default "sm43p"
+
+    config APP_FEATURE_BLE
+        bool "Enable BLE"
+        default y
+
+    config APP_FEATURE_MESH
+        bool "Enable BLE Mesh"
+        default y
+        depends on APP_FEATURE_BLE
+
+    config HUB_UI_ENGINEER_EDIT
+        bool "Room-edit UI: Type picker + Modbus (MB) editors"
+        default n
+        help
+            Default off for customer / sales builds:
+              - Widget types & Modbus bindings come from code
+                (main/app/app_modbus_map_config.h + hub_model factory).
+              - Room-edit page only toggles show/hide; no Type / MB UI.
+            Enable for SDK bring-up / SI who need on-screen point-map edits.
+
+    config APP_MODBUS_MAP_PERSIST_NVS
+        bool "Persist Modbus map to NVS (overrides compile seed)"
+        default y if HUB_UI_ENGINEER_EDIT
+        default n
+        help
+            When disabled (default without engineer edit), every boot loads
+            the compile-time seed from app_modbus_map_config.h and ignores
+            any previous on-screen / NVS edits. Enable together with
+            HUB_UI_ENGINEER_EDIT so field MB changes survive reboot.
+
+endmenu
+
+menu "Secondary-dev peripherals (open APIs)"
+
+    config APP_ENABLE_RS485
+        bool "Build RS485 / Modbus RTU open APIs (app_rs485 / app_modbus_rtu)"
+        default y
+        help
+            Ports half-duplex RS485 helpers from the hardware testbench into the
+            product open layer. Default UART0 GPIO43/44 + expander GPIO_OUT as DE.
+            If the console still uses UART0, switch console to USB Serial/JTAG
+            before calling app_rs485_init(), or pass a custom app_rs485_config_t.
+
+    config APP_RS485_AUTO_INIT
+        bool "Call app_rs485_init(NULL) during app_main"
+        depends on APP_ENABLE_RS485
+        default n
+        help
+            Off by default because product sdkconfig often keeps UART0 as console.
+            Enable after freeing UART0 (USB-JTAG console) or after changing pins.
+
+    config APP_RS485_BENCH_MODE
+        bool "RS485 test-bench: quiet other logs + TX/RX hex dump"
+        depends on APP_ENABLE_RS485
+        default n
+        help
+            For bring-up on a test bench:
+            - Lower Wi-Fi / MQTT / health / GUI log noise
+            - Log every Modbus/RS485 TX and RX as hex (tag rs485_hex)
+            - Disable background Modbus poll (only show intentional writes)
+            Pair with console = USB Serial/JTAG so UART0 (GPIO43/44) is
+            exclusive for RS485 and is not polluted by console traffic.
+
+endmenu
+
+menu "Ambient screen (idle dim + clock)"
+
+    config UI_AMBIENT_ENABLE
+        bool "Enable ambient screen after idle timeout"
+        default y
+
+    config UI_AMBIENT_TIMEOUT_SEC
+        int "Idle timeout before ambient (seconds)"
+        depends on UI_AMBIENT_ENABLE
+        range 20 7200
+        default 120
+
+    config UI_AMBIENT_BACKLIGHT_PCT
+        int "Backlight percent in ambient"
+        depends on UI_AMBIENT_ENABLE
+        range 10 100
+        default 50
+
+endmenu
+
+menu "LVGL / FreeRTOS runtime tuning"
+
+    config APP_LVGL_HW_GPTIMER_TICK
+        bool "LV tick from GPTimer 1ms ISR (not FreeRTOS tick / esp_timer)"
+        default y
+
+    config APP_LVGL_TASK_PRIORITY
+        int "taskLVGL priority (WiFi/BT enabled)"
+        default 7
+        range 2 15
+
+    config APP_LVGL_TASK_PRIORITY_STANDALONE
+        int "taskLVGL priority (no BLE/Mesh)"
+        default 9
+        range 2 15
+
+    config APP_GUI_TASK_PRIO_BELOW_LVGL
+        int "gui_task priority = taskLVGL minus this"
+        default 1
+        range 1 4
+
+    config APP_UI_BG_TASK_PRIORITY
+        int "ui_bg background I/O task priority"
+        default 3
+        range 1 6
+
+    config APP_LVGL_TASK_CORE
+        int "Pin taskLVGL to CPU core"
+        default 1
+        range 0 1
+
+    config APP_LVGL_TASK_MAX_SLEEP_MS
+        int "taskLVGL lv_timer_handler max sleep (ms)"
+        default 16
+        range 10 1000
+
+endmenu
+
+menu "AHT20 indoor sensor (TP_SCL / TP_SDA bus)"
+
+    config AHT20_ENABLE
+        bool "Use AHT20 for indoor temperature / humidity (TP I2C bus)"
+        default y
+
+    config AHT20_I2C_ADDR
+        hex "AHT20 7-bit I2C address"
+        depends on AHT20_ENABLE
+        default 0x38
+
+    config AHT20_I2C_HZ
+        int "AHT20 I2C clock (Hz)"
+        depends on AHT20_ENABLE
+        default 400000
+        range 100000 400000
+
+endmenu
+
+menu "Runtime stability"
+
+    config APP_HEALTH_MONITOR
+        bool "Periodic heap health monitor (long-run diagnostics)"
+        default y
+
+    config APP_HEALTH_MONITOR_RESET_ON_OOM
+        bool "Restart after sustained low heap (5 consecutive checks)"
+        depends on APP_HEALTH_MONITOR
+        default n
+
+endmenu

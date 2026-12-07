@@ -1,0 +1,20 @@
+idf_component_register(
+    SRCS
+        "board_als.c"
+        "driver/ltr303.c"
+        "driver/bh1750.c"
+        "driver/rpr0521.c"
+        "driver/em30918.c"
+        "driver/stk3311.c"
+        "driver/apds9930.c"
+    INCLUDE_DIRS
+        "include"
+    PRIV_INCLUDE_DIRS
+        "driver"
+    REQUIRES
+        board_bsp
+        board_rtc
+        esp_driver_i2c
+        espressif__esp_io_expander
+        espressif__esp_lvgl_port
+)

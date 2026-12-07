@@ -1,0 +1,10 @@
+menu "Board Zigbee / UART0 mux"
+
+    config APP_ENABLE_ZIGBEE
+        bool "Enable Zigbee module helpers (ZYZBP008 via UART0 mux)"
+        default y
+        help
+            YC-S3-02: Zigbee and RS485 share UART0 via GT4157 (GPIO_SW on NCA9555 P1.2).
+            Only one path can be active. Default boot stays on RS485.
+
+endmenu

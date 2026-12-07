@@ -1,0 +1,25 @@
+menu "Board RTC (HYM8563)"
+
+    config APP_ENABLE_RTC
+        bool "Enable HYM8563 RTC on TP I2C"
+        default y
+        help
+            YC-S3-02: RTC shares TP_SDA/SCL; INT → NCA9555 P0.6.
+
+    config APP_RTC_I2C_ADDR
+        hex "RTC 7-bit I2C address"
+        depends on APP_ENABLE_RTC
+        default 0x51
+
+    config APP_RTC_POLL_MS
+        int "RTC background poll interval (ms)"
+        depends on APP_ENABLE_RTC
+        default 1000
+        range 200 10000
+
+    config APP_RTC_SYNC_SYSTEM_TIME
+        bool "Sync system time from RTC at init"
+        depends on APP_ENABLE_RTC
+        default y
+
+endmenu

@@ -1,0 +1,10 @@
+menu "Board ALS (ambient light / IR proximity)"
+
+    config APP_ENABLE_ALS
+        bool "Enable ambient light sensor on TP I2C"
+        default y
+        help
+            YC-S3-02 Light FPC shares TP_SDA/TP_SCL (GPIO15/7); INT → NCA9555 P1.6.
+            Probes EM30918/STK/APDS/RPR/LTR/BH1750. IR blink/proximity when chip supports it.
+
+endmenu

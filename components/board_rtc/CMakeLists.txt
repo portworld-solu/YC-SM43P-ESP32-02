@@ -1,0 +1,12 @@
+idf_component_register(
+    SRCS
+        "board_rtc.c"
+        "driver/hym8563.c"
+    INCLUDE_DIRS
+        "include"
+    PRIV_INCLUDE_DIRS
+        "driver"
+    REQUIRES
+        board_bsp
+        esp_driver_i2c
+)

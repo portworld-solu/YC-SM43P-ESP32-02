@@ -1,0 +1,10 @@
+idf_component_register(
+    SRCS
+        "board_zigbee.c"
+    INCLUDE_DIRS
+        "include"
+    REQUIRES
+        board_bsp
+        esp_driver_uart
+        driver
+)

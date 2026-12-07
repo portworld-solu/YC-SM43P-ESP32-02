@@ -1,9 +1,9 @@
 # YC-S3-02 · LVGL9 · ESP-EFC + GIF Demo
 
-**GitHub:** [portworld-solu/SM-43P-ESP32-S3-02](https://github.com/portworld-solu/SM-43P-ESP32-S3-02) · 本树是分支 **`product/efc`**（说明见根目录 [BRANCH.md](./BRANCH.md)）
+**GitHub:** [portworld-solu/YC-SM43P-ESP32-02](https://github.com/portworld-solu/YC-SM43P-ESP32-02) · 本树是分支 **`product/efc`**（说明见根目录 [BRANCH.md](./BRANCH.md)）
 
 ```powershell
-git clone -b product/efc --single-branch https://github.com/portworld-solu/SM-43P-ESP32-S3-02.git SM43P-02-efc
+git clone -b product/efc --single-branch https://github.com/portworld-solu/YC-SM43P-ESP32-02.git SM43P-02-efc
 ```
 
 Hub SDK 在 **`main`**；Zigbee 网关在 **`product/zb-gw`**。不要把本分支 merge 进 `main`（LVGL 9 与 Hub LVGL 8 不能混编）。

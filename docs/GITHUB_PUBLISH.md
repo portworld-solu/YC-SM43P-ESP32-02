@@ -79,3 +79,5 @@ git push origin main
 | 相对旧板改了什么 | [BOARD_YC_S3_02_ADAPT.md](./BOARD_YC_S3_02_ADAPT.md) |
 | 二次开发 API | [DEV_API.md](./DEV_API.md) |
 | 文档地图 | [README.md](./README.md)（本 `docs/` 索引） |
+| 分支（网关 / EFC） | [BRANCHES.md](./BRANCHES.md) |
+| git 怎么切仓库和分支 | [GIT_WORKFLOWS.md](./GIT_WORKFLOWS.md) |

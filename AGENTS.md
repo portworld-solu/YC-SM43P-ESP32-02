@@ -2,6 +2,7 @@
 
 This tree is a **standalone** open-source ESP-IDF Hub SDK for **YC-S3-02**.  
 Public GitHub: https://github.com/portworld-solu/SM-43P-ESP32-S3-02  
+Branches: `main` (this Hub SDK), `product/zb-gw`, `product/efc` — see [docs/BRANCHES.md](docs/BRANCHES.md).  
 (Zigbee UART mux, ALS/IR, CH390 CS=GPIO6 / INT@P0.5).
 
 Do **not** push this tree to `YC-SM43P-ESP32-S3` (first-gen board).

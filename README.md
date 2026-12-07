@@ -13,7 +13,21 @@ Open-source ESP-IDF Hub firmware for the **S3-02** board: RGB/GT911 bring-up, Wi
 
 不要把本仓的 `sdkconfig.board.yc_s3_02.defaults` 合回第一代仓库。
 
-中文文档：[docs/README.md](docs/README.md) · 适配差异：[docs/BOARD_YC_S3_02_ADAPT.md](docs/BOARD_YC_S3_02_ADAPT.md) · 引脚与原理图：[docs/BOARD_PINOUT.md](docs/BOARD_PINOUT.md) · 本仓发布记录：[docs/GITHUB_PUBLISH.md](docs/GITHUB_PUBLISH.md)
+中文文档：[docs/README.md](docs/README.md) · 适配差异：[docs/BOARD_YC_S3_02_ADAPT.md](docs/BOARD_YC_S3_02_ADAPT.md) · 引脚与原理图：[docs/BOARD_PINOUT.md](docs/BOARD_PINOUT.md) · **分支说明：** [docs/BRANCHES.md](docs/BRANCHES.md) · git 操作：[docs/GIT_WORKFLOWS.md](docs/GIT_WORKFLOWS.md) · 发布记录：[docs/GITHUB_PUBLISH.md](docs/GITHUB_PUBLISH.md)
+
+---
+
+## Branches in this repo
+
+同一仓库、同一块 YC-S3-02 板，用分支区分固件。默认网页是 **`main`**。
+
+| Branch | Product | Local tree (lab) | Clone |
+|--------|---------|------------------|--------|
+| **`main`** | Hub UI SDK（本文） | `customer_sdk_yc_s3_02` | `git clone -b main --single-branch https://github.com/portworld-solu/SM-43P-ESP32-S3-02.git` |
+| **`product/zb-gw`** | Zigbee 网关（屏 + ZYZBP008） | `customer_sdk_yc_s3_02_zb_gw` | `git clone -b product/zb-gw --single-branch https://github.com/portworld-solu/SM-43P-ESP32-S3-02.git` |
+| **`product/efc`** | LVGL9 EFC / GIF 演示 | `customer_sdk_yc_s3_02_efc` | `git clone -b product/efc --single-branch https://github.com/portworld-solu/SM-43P-ESP32-S3-02.git` |
+
+不要把 `product/*` merge 回 `main`（网关会占死 UART0；EFC 是 LVGL 9）。详细操作：[docs/GIT_WORKFLOWS.md](docs/GIT_WORKFLOWS.md)。
 
 ---
 

@@ -12,6 +12,8 @@ docs/
 ├── LAYERED_SDK.md            ← component layout (all open source)
 ├── BOARD_PINOUT.md           ← panel / RGB / NCA9555 / CH390 / Zigbee / ALS pins
 ├── GITHUB_PUBLISH.md         ← 本仓 GitHub 地址、与第一代仓的区别、发布命令
+├── BRANCHES.md               ← ★ 客户：main / product/zb-gw / product/efc 是什么
+├── GIT_WORKFLOWS.md          ← ★ 一仓三分支、本地三目录怎么 git
 ├── HOWTO_SWITCH_RS485_ZIGBEE.md ← ★ 客户：Zigbee / RS485 怎么切（含 GT4157 图）
 ├── BOARD_YC_S3_02_ADAPT.md   ← YC-S3-02 电路变更与 Zigbee/光感/红外适配
 ├── ANALYSIS_OPTIMIZATION.md  ← 新建工程原因、冲突分析与优化点

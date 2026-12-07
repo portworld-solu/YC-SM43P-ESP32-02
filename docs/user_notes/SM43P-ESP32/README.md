@@ -2,7 +2,7 @@
 
 > 本目录是有道云笔记 **SM43P-ESP32** 的写作骨架。  
 > 风格对齐已完成篇：`1、Flash程序烧录方式(直接烧录)`。  
-> 仓库二次开发手册仍见：`docs/THEME_SECONDARY_DEV.md`、`docs/api_guide/`。
+> 仓库二次开发手册：`docs/THEME_SECONDARY_DEV.md`、`docs/DEV_API.md`。
 
 | 语言 | 目录 |
 |------|------|

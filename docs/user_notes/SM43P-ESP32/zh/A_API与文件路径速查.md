@@ -76,13 +76,12 @@
 
 ### 2、AI 生成了错误 API
 
-- 方法1：置顶 `docs/api_guide/zh/AI_CONTEXT.md`  
+- 方法1：阅读 `docs/DEV_API.md`  
 - 方法2：对照本附录与 `A_headers.md`  
 
 ---
 
 ## （可选）相关仓库文档
 
+- `docs/DEV_API.md`
 - `docs/api_guide/zh/A_headers.md`
-- `docs/api_guide/zh/AI_CONTEXT.md`
-- `docs/api_guide/zh/AI_DEV.md`

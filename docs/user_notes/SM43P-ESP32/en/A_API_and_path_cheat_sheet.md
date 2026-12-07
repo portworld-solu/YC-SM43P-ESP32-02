@@ -74,13 +74,12 @@
 
 ### 2. AI invented wrong APIs
 
-- Pin `docs/api_guide/en/AI_CONTEXT.md`  
+- Read `docs/DEV_API.md`  
 - Cross-check this appendix and `A_headers.md`  
 
 ---
 
 ## (Optional) Related repo docs
 
+- `docs/DEV_API.md`
 - `docs/api_guide/en/A_headers.md`
-- `docs/api_guide/en/AI_CONTEXT.md`
-- `docs/api_guide/en/AI_DEV.md`

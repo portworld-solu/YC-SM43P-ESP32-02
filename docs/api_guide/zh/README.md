@@ -8,11 +8,9 @@
 ## 从这里开始（强烈推荐）
 
 1. [**0. 二次开发怎么开始？**](./00_secondary_dev.md) — 心智模型、三种开发方式、学习路径  
-2. [**AI 协作开发**](./AI_DEV.md) — 结合 Cursor/ChatGPT 的上下文与提示词（含红线）  
-3. [**G00. 可做的产品方向**](./guides/G00_directions.md) — 7 种方向怎么选  
-4. [**G01. Modbus + RS485 + LVGL**](./guides/G01_modbus_rs485_lvgl.md) — 最常见实战  
-
-给 AI 置顶约束卡：[**AI_CONTEXT.md**](./AI_CONTEXT.md) · 提示词速查：[G06](./guides/G06_ai_prompts.md)
+2. [**G00. 可做的产品方向**](./guides/G00_directions.md) — 7 种方向怎么选  
+3. [**G01. Modbus + RS485 + LVGL**](./guides/G01_modbus_rs485_lvgl.md) — 最常见实战  
+4. 板级 API：[**DEV_API.md**](../DEV_API.md)
 
 点表：`main/app/app_modbus_map_config.h` · 桥接：`main/app/app_bus_bridge.c`（已默认启动）
 
@@ -28,13 +26,7 @@
 | [G03 BLE/Mesh](./guides/G03_ble_local.md) | 近场控制 |
 | [G04 以太网网关](./guides/G04_eth_rs485_gateway.md) | ETH+RS485 |
 | [G05 全屋中控](./guides/G05_full_fusion.md) | 多入口融合 |
-| [G06 AI 提示词](./guides/G06_ai_prompts.md) | 结合 AI 开发 |
 | [G07 主题对齐清单](./guides/G07_theme_parity_checklist.md) | 以 slate 为参考同步其它主题 |
-
-### AI 协作
-
-- [AI 协作二次开发指南](./AI_DEV.md)
-- [AI_CONTEXT 约束卡](./AI_CONTEXT.md)（对话置顶）
 
 ---
 

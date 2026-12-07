@@ -8,11 +8,9 @@
 ## Start here (recommended)
 
 1. [**0. Getting started with secondary development**](./00_secondary_dev.md) — mental model, three approaches, learning path  
-2. [**AI-assisted development**](./AI_DEV.md) — Cursor/ChatGPT context and prompts (incl. red lines)  
-3. [**G00. Product directions**](./guides/G00_directions.md) — how to pick among 7 shapes  
-4. [**G01. Modbus + RS485 + LVGL**](./guides/G01_modbus_rs485_lvgl.md) — most common hands-on path  
-
-Pin for AI: [**AI_CONTEXT.md**](./AI_CONTEXT.md) · Prompt cheat sheet: [G06](./guides/G06_ai_prompts.md)
+2. [**G00. Product directions**](./guides/G00_directions.md) — how to pick among 7 shapes  
+3. [**G01. Modbus + RS485 + LVGL**](./guides/G01_modbus_rs485_lvgl.md) — most common hands-on path  
+4. Board APIs: [**DEV_API.md**](../DEV_API.md)
 
 Map: `main/app/app_modbus_map_config.h` · Bridge: `main/app/app_bus_bridge.c` (started by default)
 
@@ -28,12 +26,6 @@ Map: `main/app/app_modbus_map_config.h` · Bridge: `main/app/app_bus_bridge.c` (
 | [G03 BLE/Mesh](./guides/G03_ble_local.md) | Near-field control |
 | [G04 Ethernet gateway](./guides/G04_eth_rs485_gateway.md) | ETH + RS485 |
 | [G05 Whole-home hub](./guides/G05_full_fusion.md) | Multi-entry fusion |
-| [G06 AI prompts](./guides/G06_ai_prompts.md) | Working with AI |
-
-### AI collaboration
-
-- [AI-assisted secondary development](./AI_DEV.md)
-- [AI_CONTEXT constraint card](./AI_CONTEXT.md) (pin at top of the chat)
 
 ---
 

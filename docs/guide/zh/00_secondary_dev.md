@@ -1,6 +1,6 @@
 # 0. 二次开发怎么开始？
 
-拿到的是 **YC-S3-02 Hub SDK**（GitHub `main`），不是第一代 `YC-SM43P-ESP32-S3`，也不是网关分支 `product/zb-gw`。
+拿到的是 **YC-S3-02 Hub SDK**（GitHub `main`），不是第一代 `YC-SM43P-ESP32-S3-01`，也不是网关分支 `product/zb-gw`。
 
 > 想用 LVGL 屏控 + RS485/Modbus 控设备：从哪改、怎么串起来？
 

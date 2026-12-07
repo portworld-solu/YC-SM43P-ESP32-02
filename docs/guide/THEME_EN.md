@@ -110,13 +110,12 @@ AHT20 ──ui_bg_task──► hub_model.indoor_c / rh ──► theme home T/H
 ## 2. Repository map
 
 ```
-SM-43P-ESP32-S3-02/                 # git clone, branch main
+YC-SM43P-ESP32-02/                 # git clone, branch main
 ├── README.md
 ├── docs/
 │   ├── README.md                  # doc index
-│   └── guide/                     # secondary-dev (this file)
-│       ├── THEME_EN.md
-│       └── zh|en/
+│   ├── THEME_EN.md  # this document
+│   └── api_guide/zh|en/           # ★ chaptered API + scenario guides
 ├── CMakeLists.txt / sdkconfig.defaults / partitions.csv
 ├── main/
 │   ├── main.c                     # boot entry
@@ -149,13 +148,13 @@ Partitions (`partitions.csv`): dual OTA (5M each) + **storage SPIFFS 5M**.
 ### 3.1 Prepare
 
 1. Install **ESP-IDF 5.5.x** and export the environment (`export.ps1` / `export.sh`).
-2. Open **only** this repo root (the cloned `SM-43P-ESP32-S3-02` folder).
+2. Open **only** this repo root (the cloned `YC-SM43P-ESP32-02` folder).
 3. Note your serial port (e.g. `COM5`).
 
 ### 3.2 Commands
 
 ```powershell
-cd SM-43P-ESP32-S3-02
+cd YC-SM43P-ESP32-02
 idf.py set-target esp32s3
 idf.py build
 idf.py -p COMx flash monitor
@@ -549,7 +548,7 @@ See repo-root `tools/pin_esp_lvgl_port_lvgl.py` (pins esp_lvgl_port → lvgl 8.4
 ## 16. Quick path index
 
 ```
-SM-43P-ESP32-S3-02/
+YC-SM43P-ESP32-02/
   docs/README.md                     # doc index
   docs/guide/THEME.md        # Chinese overview
   docs/guide/THEME_EN.md     # English overview

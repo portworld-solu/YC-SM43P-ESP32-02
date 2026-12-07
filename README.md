@@ -1,7 +1,7 @@
-# SM-43P-ESP32-S3-02 · Hub UI SDK
+# YC-SM43P-ESP32-02 · Hub UI SDK
 
 **Organization:** [portworld-solu](https://github.com/portworld-solu)  
-**Public repo:** https://github.com/portworld-solu/SM-43P-ESP32-S3-02  
+**Public repo:** https://github.com/portworld-solu/YC-SM43P-ESP32-02  
 **Board:** **YC-S3-02** (SM43P 系列第二代面板) · ESP32-S3-WROOM-1-N16R8 · 480×480 RGB  
 
 Open-source ESP-IDF Hub firmware for the **S3-02** board: RGB/GT911 bring-up, Wi‑Fi + Bemfa MQTT, BLE/Mesh, RS485/Modbus, **CH390 Ethernet with CS/INT swapped**, **UART0 RS485↔Zigbee mux (ZYZBP008)**, and **ALS / IR proximity**. All board/cloud/hub sources are **editable C** (no sealed `.a`).
@@ -9,7 +9,7 @@ Open-source ESP-IDF Hub firmware for the **S3-02** board: RGB/GT911 bring-up, Wi
 | Related public repo | Board | Role |
 |---------------------|-------|------|
 | **This repo** | **YC-S3-02** | Hub SDK + Zigbee/ALS/CH390 swap |
-| [YC-SM43P-ESP32-S3](https://github.com/portworld-solu/YC-SM43P-ESP32-S3) | **YC-SM43P** (第一代) | 通用 Hub SDK（无 Zigbee / 光感，CH390 脚位不同） |
+| [YC-SM43P-ESP32-S3-01](https://github.com/portworld-solu/YC-SM43P-ESP32-S3-01) | **YC-SM43P** (第一代) | 通用 Hub SDK（无 Zigbee / 光感，CH390 脚位不同） |
 
 不要把本仓的 `sdkconfig.board.yc_s3_02.defaults` 合回第一代仓库。
 
@@ -23,9 +23,9 @@ Open-source ESP-IDF Hub firmware for the **S3-02** board: RGB/GT911 bring-up, Wi
 
 | Branch | Product | Clone |
 |--------|---------|--------|
-| **`main`** | Hub UI SDK（本文） | `git clone -b main --single-branch https://github.com/portworld-solu/SM-43P-ESP32-S3-02.git` |
-| **`product/zb-gw`** | Zigbee 网关（屏 + ZYZBP008） | `git clone -b product/zb-gw --single-branch https://github.com/portworld-solu/SM-43P-ESP32-S3-02.git` |
-| **`product/efc`** | LVGL9 EFC / GIF 演示 | `git clone -b product/efc --single-branch https://github.com/portworld-solu/SM-43P-ESP32-S3-02.git` |
+| **`main`** | Hub UI SDK（本文） | `git clone -b main --single-branch https://github.com/portworld-solu/YC-SM43P-ESP32-02.git` |
+| **`product/zb-gw`** | Zigbee 网关（屏 + ZYZBP008） | `git clone -b product/zb-gw --single-branch https://github.com/portworld-solu/YC-SM43P-ESP32-02.git` |
+| **`product/efc`** | LVGL9 EFC / GIF 演示 | `git clone -b product/efc --single-branch https://github.com/portworld-solu/YC-SM43P-ESP32-02.git` |
 
 不要把 `product/*` merge 回 `main`（网关会占死 UART0；EFC 是 LVGL 9）。说明：[docs/BRANCHES.md](docs/BRANCHES.md)。
 
@@ -33,7 +33,7 @@ Open-source ESP-IDF Hub firmware for the **S3-02** board: RGB/GT911 bring-up, Wi
 
 ## Why a separate GitHub repo?
 
-第一代公开仓是 `YC-SM43P-ESP32-S3`。本板相对第一代有电路差异，若混在同一仓库里，客户很容易烧错引脚。因此独立命名为 **`SM-43P-ESP32-S3-02`**。
+第一代公开仓是 `YC-SM43P-ESP32-S3-01`。本板相对第一代有电路差异，若混在同一仓库里，客户很容易烧错引脚。因此独立命名为 **`YC-SM43P-ESP32-02`**。
 
 | 项目 | YC-SM43P（第一代仓） | **本仓 YC-S3-02** |
 |------|----------------------|-------------------|
@@ -106,8 +106,8 @@ Pin tables: [docs/BOARD_PINOUT.md](docs/BOARD_PINOUT.md).
 **Requirements:** ESP-IDF **5.5.x**, target **esp32s3**.
 
 ```powershell
-git clone https://github.com/portworld-solu/SM-43P-ESP32-S3-02.git
-cd SM-43P-ESP32-S3-02
+git clone https://github.com/portworld-solu/YC-SM43P-ESP32-02.git
+cd YC-SM43P-ESP32-02
 idf.py set-target esp32s3
 idf.py build
 idf.py -p COMx flash monitor
@@ -155,5 +155,5 @@ Full API: [docs/DEV_API.md](docs/DEV_API.md).
 ## Links
 
 - Org: https://github.com/portworld-solu  
-- This repo: https://github.com/portworld-solu/SM-43P-ESP32-S3-02  
-- First-gen SM43P SDK: https://github.com/portworld-solu/YC-SM43P-ESP32-S3  
+- This repo: https://github.com/portworld-solu/YC-SM43P-ESP32-02  
+- First-gen SM43P SDK: https://github.com/portworld-solu/YC-SM43P-ESP32-S3-01  

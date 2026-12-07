@@ -1,6 +1,6 @@
 # 0. How do I start secondary development?
 
-This tree is the **YC-S3-02 Hub SDK** (GitHub `main`). It is not first-gen `YC-SM43P-ESP32-S3`, and not gateway branch `product/zb-gw`.
+This tree is the **YC-S3-02 Hub SDK** (GitHub `main`). It is not first-gen `YC-SM43P-ESP32-S3-01`, and not gateway branch `product/zb-gw`.
 
 Doc map: [index](../../README.md) · [branches](../../BRANCHES.md) · [pins](../../BOARD_PINOUT.md)
 

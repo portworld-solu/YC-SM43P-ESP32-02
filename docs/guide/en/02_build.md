@@ -5,8 +5,8 @@
 - Board overlay: `config/sdkconfig.board.yc_s3_02.defaults` (do not flash this on first-gen SM43P)
 
 ```powershell
-git clone -b main --single-branch https://github.com/portworld-solu/SM-43P-ESP32-S3-02.git
-cd SM-43P-ESP32-S3-02
+git clone -b main --single-branch https://github.com/portworld-solu/YC-SM43P-ESP32-02.git
+cd YC-SM43P-ESP32-02
 idf.py set-target esp32s3
 idf.py build
 idf.py -p COMx flash monitor

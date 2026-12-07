@@ -2,7 +2,7 @@
 
 本板 **UART0 只有一条**，经两颗 **GT4157** 模拟开关接到 RS485 **或** Zigbee 模组（ZYZBP008），**不能同时使用**。出厂固件默认走 **RS485**。
 
-仓库：[portworld-solu/SM-43P-ESP32-S3-02](https://github.com/portworld-solu/SM-43P-ESP32-S3-02)
+仓库：[portworld-solu/YC-SM43P-ESP32-02](https://github.com/portworld-solu/YC-SM43P-ESP32-02)
 
 ---
 

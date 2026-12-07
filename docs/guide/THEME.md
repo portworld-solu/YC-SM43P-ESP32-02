@@ -106,13 +106,12 @@ AHT20 ──ui_bg_task──► hub_model.indoor_c / rh ──► 主题首页�
 ## 2. 工程目录地图
 
 ```
-SM-43P-ESP32-S3-02/                 # git clone，分支 main
+YC-SM43P-ESP32-02/                 # git clone，分支 main
 ├── README.md
 ├── docs/
 │   ├── README.md                  # 文档总入口
-│   └── guide/                     # 二次开发（本文在此）
-│       ├── THEME.md
-│       └── zh|en/
+│   ├── THEME_EN.md  # English edition
+│   └── api_guide/zh|en/           # ★ 分章 API + 场景指南
 ├── CMakeLists.txt / sdkconfig.defaults / partitions.csv
 ├── main/
 │   ├── main.c                     # 启动入口
@@ -145,13 +144,13 @@ SM-43P-ESP32-S3-02/                 # git clone，分支 main
 ### 3.1 准备
 
 1. 安装 **ESP-IDF 5.5.x**，导出环境（`export.ps1` / `export.sh`）。
-2. **只打开** 本仓根目录（clone 下来的 `SM-43P-ESP32-S3-02`）。
+2. **只打开** 本仓根目录（clone 下来的 `YC-SM43P-ESP32-02`）。
 3. 记下串口（如 `COM5`）。
 
 ### 3.2 命令
 
 ```powershell
-cd SM-43P-ESP32-S3-02
+cd YC-SM43P-ESP32-02
 idf.py set-target esp32s3
 idf.py build
 idf.py -p COMx flash monitor
@@ -545,13 +544,13 @@ PNG + POSIX FS + 已 flash storage + SPIFFS 内有 `icons/nt/*.png`。
 ## 16. 相关路径速查
 
 ```
-SM-43P-ESP32-S3-02/
+YC-SM43P-ESP32-02/
   docs/README.md                     # 文档总入口
   docs/guide/THEME.md        # 中文总览
   docs/guide/THEME_EN.md     # English overview
   docs/guide/zh/                 # 分章 + G00–G07 + 第 21 章
   docs/HOWTO_SWITCH_RS485_ZIGBEE.md  # UART0 切换
-  main/STRUCTURE.md                  # 开放层代码目录
+  docs/sop/       # 开箱 SOP
   main/app_ui_theme_select.h
   main/app/app_api.h                 # 开放外设总入口
   main/app/examples/                 # 总线桥接示例

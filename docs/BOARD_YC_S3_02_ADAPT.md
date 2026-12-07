@@ -1,6 +1,6 @@
 # YC-S3-02 适配说明
 
-本文件属于 **YC-S3-02** Hub SDK（GitHub 分支 `main`）。不要把本板 `sdkconfig.board.yc_s3_02.defaults` 合回第一代仓 [YC-SM43P-ESP32-S3](https://github.com/portworld-solu/YC-SM43P-ESP32-S3)。
+本文件属于 **YC-S3-02** Hub SDK（GitHub 分支 `main`）。不要把本板 `sdkconfig.board.yc_s3_02.defaults` 合回第一代仓 [YC-SM43P-ESP32-S3](https://github.com/portworld-solu/YC-SM43P-ESP32-S3-01)。
 
 ## 相对旧 SM43P 的硬件变更
 

@@ -1,8 +1,8 @@
-# 本仓分支说明（SM-43P-ESP32-S3-02）
+# 本仓分支说明（YC-SM43P-ESP32-02）
 
 同一 GitHub 仓库、同一块 **YC-S3-02** 硬件，用 **分支** 区分产品固件。网页默认是 **`main`**。
 
-**仓库：** https://github.com/portworld-solu/SM-43P-ESP32-S3-02
+**仓库：** https://github.com/portworld-solu/YC-SM43P-ESP32-02
 
 | 分支 | 产品 | 默认 UART0 |
 |------|------|------------|
@@ -11,9 +11,9 @@
 | **`product/efc`** | LVGL 9 EFC / GIF 演示（无 Hub UI） | 不跑 Hub |
 
 ```powershell
-git clone -b main --single-branch https://github.com/portworld-solu/SM-43P-ESP32-S3-02.git SM43P-02-sdk
-git clone -b product/zb-gw --single-branch https://github.com/portworld-solu/SM-43P-ESP32-S3-02.git SM43P-02-zb-gw
-git clone -b product/efc --single-branch https://github.com/portworld-solu/SM-43P-ESP32-S3-02.git SM43P-02-efc
+git clone -b main --single-branch https://github.com/portworld-solu/YC-SM43P-ESP32-02.git SM43P-02-sdk
+git clone -b product/zb-gw --single-branch https://github.com/portworld-solu/YC-SM43P-ESP32-02.git SM43P-02-zb-gw
+git clone -b product/efc --single-branch https://github.com/portworld-solu/YC-SM43P-ESP32-02.git SM43P-02-efc
 ```
 
 已克隆整仓时：`git checkout main` / `git checkout product/zb-gw` / `git checkout product/efc`。

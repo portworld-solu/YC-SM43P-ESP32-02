@@ -15,4 +15,4 @@ git clone -b product/efc --single-branch https://github.com/portworld-solu/SM-43
 
 Do **not** merge this branch into `main` (LVGL 9 vs Hub LVGL 8). Board-level pin fixes: cherry-pick BSP only.
 
-Branch map (on `main`): `docs/BRANCHES.md`. Git recipes (on `main`): `docs/GIT_WORKFLOWS.md`.
+Branch map (on `main`): `docs/BRANCHES.md`.

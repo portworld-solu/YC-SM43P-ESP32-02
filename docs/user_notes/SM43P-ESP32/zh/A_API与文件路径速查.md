@@ -1,12 +1,10 @@
 # A、API 与文件路径速查
 
-> 状态：骨架 · 附录；给开发查阅，不当开箱第一篇
-
 ---
 
 ## 一、准备
 
-1、工程根：`customer_sdk/`  
+1、工程根：本仓根目录（`SM-43P-ESP32-S3-02`，分支 `main`）  
 2、统一入口：`#include "app_api.h"`  
 3、状态机：`#include "hub_model.h"`  
 

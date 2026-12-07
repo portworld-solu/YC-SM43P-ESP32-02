@@ -1,6 +1,6 @@
 # Customer SDK 二次开发总览（从零到量产定制）
 
-本文面向拿到 `customer_sdk/` 的客户工程师：从工程是什么、能改什么、怎么编译烧录，到主题/图标、Hub 业务模型、**AHT20 温湿度示值调整**、**RS485 / Modbus 控设备**，以及 Wi‑Fi / 巴法 MQTT / 蓝牙扩展。
+本文面向拿到 **本仓 YC-S3-02 Hub SDK**（GitHub `main`）的客户工程师：从工程是什么、能改什么、怎么编译烧录，到主题/图标、Hub 业务模型、**AHT20 温湿度示值调整**、**RS485 / Modbus 控设备**，以及 Wi‑Fi / 巴法 MQTT / 蓝牙扩展。本板 UART0 还可切 Zigbee，见 [HOWTO](./HOWTO_SWITCH_RS485_ZIGBEE.md)。
 
 请把本目录当作**独立 ESP-IDF 工程**使用，不要与厂商私有产品仓根目录混开。
 
@@ -10,7 +10,8 @@
 | [THEME_SECONDARY_DEV_EN.md](./THEME_SECONDARY_DEV_EN.md) | **English** edition（same structure） |
 | [api_guide/zh/00_secondary_dev.md](./api_guide/zh/00_secondary_dev.md) | 心智模型 + 三种开发方式 + 学习路径 |
 | [api_guide/zh/guides/G01_modbus_rs485_lvgl.md](./api_guide/zh/guides/G01_modbus_rs485_lvgl.md) | **屏控 RS485/Modbus 实战**（最常跟） |
-| [api_guide/zh/guides/G00_directions.md](./api_guide/zh/guides/G00_directions.md) | 7 种产品融合方向选型 |
+| [api_guide/zh/guides/G00_directions.md](./api_guide/zh/guides/G00_directions.md) | 产品融合方向选型（含 UART0 / 网关分支） |
+| [HOWTO_SWITCH_RS485_ZIGBEE.md](./HOWTO_SWITCH_RS485_ZIGBEE.md) | 本板 RS485 ↔ Zigbee |
 | [api_guide/zh/guides/G07_theme_parity_checklist.md](./api_guide/zh/guides/G07_theme_parity_checklist.md) | **主题对齐清单**（以 slate 为参考改其它主题） |
 
 English API guide: [api_guide/en/README.md](./api_guide/en/README.md)
@@ -108,12 +109,13 @@ AHT20 ──ui_bg_task──► hub_model.indoor_c / rh ──► 主题首页�
 ## 2. 工程目录地图
 
 ```
-customer_sdk/
-├── README.md / AGENTS.md
+SM-43P-ESP32-S3-02/                 # git clone，分支 main
+├── README.md
 ├── docs/
+│   ├── README.md                  # 文档总入口
 │   ├── THEME_SECONDARY_DEV.md     # 本文（中文）
 │   ├── THEME_SECONDARY_DEV_EN.md  # English edition
-│   └── api_guide/zh|en/           # ★ 分章 API + 场景指南 + AI 协作
+│   └── api_guide/zh|en/           # ★ 分章 API + 场景指南
 ├── CMakeLists.txt / sdkconfig.defaults / partitions.csv
 ├── main/
 │   ├── main.c                     # 启动入口
@@ -146,13 +148,13 @@ customer_sdk/
 ### 3.1 准备
 
 1. 安装 **ESP-IDF 5.5.x**，导出环境（`export.ps1` / `export.sh`）。
-2. **只打开** `customer_sdk/` 目录。
+2. **只打开** 本仓根目录（clone 下来的 `SM-43P-ESP32-S3-02`）。
 3. 记下串口（如 `COM5`）。
 
 ### 3.2 命令
 
 ```powershell
-cd <path-to>/customer_sdk
+cd SM-43P-ESP32-S3-02
 idf.py set-target esp32s3
 idf.py build
 idf.py -p COMx flash monitor
@@ -499,7 +501,7 @@ FC05/0F/10：用 `app_modbus_crc16` + `app_rs485_transact` 自组帧；或引入
 
 ## 14. 二次开发自检清单
 
-- [ ] 工程目录是 `customer_sdk/`，目标 `esp32s3`，IDF 5.5.x  
+- [ ] 工程目录是本仓根，目标 `esp32s3`，IDF 5.5.x  
 - [ ] `APP_UI_THEME_ID` 为十套 Hub 之一  
 - [ ] `flash` 含 storage；`hub_ico` 缓存数量正常  
 - [ ] AHT20：日志 `AHT20 ready`；首页温度/湿度有真实数；偏差已用 `aht20_calib.h` 校准  
@@ -546,12 +548,13 @@ PNG + POSIX FS + 已 flash storage + SPIFFS 内有 `icons/nt/*.png`。
 ## 16. 相关路径速查
 
 ```
-customer_sdk/
-  docs/README.md                     # 文档总入口（三线分流）
+SM-43P-ESP32-S3-02/
+  docs/README.md                     # 文档总入口
   docs/THEME_SECONDARY_DEV.md        # 中文总览
   docs/THEME_SECONDARY_DEV_EN.md     # English overview
-  docs/api_guide/zh/                 # 分章 + G00–G06
-  docs/user_notes/SM43P-ESP32/       # 开箱 SOP 骨架（有道）
+  docs/api_guide/zh/                 # 分章 + G00–G07 + 第 21 章
+  docs/HOWTO_SWITCH_RS485_ZIGBEE.md  # UART0 切换
+  docs/user_notes/SM43P-ESP32/       # 开箱 SOP
   main/STRUCTURE.md                  # 开放层代码目录
   main/app_ui_theme_select.h
   main/app/app_api.h                 # 开放外设总入口

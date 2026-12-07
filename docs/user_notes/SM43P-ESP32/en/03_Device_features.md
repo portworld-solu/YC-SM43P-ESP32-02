@@ -1,7 +1,5 @@
 # 3、Device features
 
-> Status: skeleton · describe what the user sees on screen, not code layers
-
 ---
 
 ## 1. Prepare

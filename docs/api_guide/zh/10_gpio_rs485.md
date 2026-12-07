@@ -25,8 +25,8 @@
 
 | 项 | 默认值 | 说明 |
 |----|--------|------|
-| UART | `UART_NUM_0` | 与 USB-JTAG 控制台搭配使用 |
-| TX / RX | GPIO 43 / 44 | WithTheWind 验证值 |
+| UART | `UART_NUM_0` | 与 USB-JTAG 控制台搭配；**本板还与 Zigbee 互斥** |
+| TX / RX | GPIO 43 / 44 | 经 GT4157 COM；默认 NO→RS485 |
 | DE | `app_gpio_out_set(true)` 发送 | 高=发送，低=接收 |
 | 波特率 | 115200 8N1 | 可用 config 修改 |
 
@@ -39,6 +39,8 @@ cfg.rx_gpio = /* ... */;
 cfg.baud = 9600;
 app_rs485_init(&cfg);
 ```
+
+本板 UART0 经 GT4157 与 Zigbee **互斥**。出厂 `board_uart0_claim_rs485()`。切到 Zigbee 后必须 `app_rs485_set_suspended(true)`。客户步骤：[HOWTO](../../HOWTO_SWITCH_RS485_ZIGBEE.md) · API：[第 21 章](./21_als_zigbee_rtc.md)。
 
 ---
 

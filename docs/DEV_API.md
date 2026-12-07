@@ -1,6 +1,6 @@
 # YC-S3-02 开发 API 全集
 
-面向二次开发 / 联调。对应 `esp32_s3_frame/docs/API.md` 的能力，命名统一为 `board_*` / `app_*`（本仓无 `frame_init`）。
+面向二次开发 / 联调。命名为 `board_*` / `app_*`（本仓无测试台 `frame_init`）。分章说明见 [api_guide](./api_guide/zh/README.md)；UART0 切换见 [HOWTO](./HOWTO_SWITCH_RS485_ZIGBEE.md)。
 
 **入口头文件**
 

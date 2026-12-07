@@ -109,7 +109,7 @@ board_uart0_claim_rs485();
 board_uart0_claim_zigbee();
 ```
 
-重新编译烧录。此后开机不再走 485。若产品是「屏中控 + Zigbee 网关」，请用独立工程 `customer_sdk_yc_s3_02_zb_gw`（本中性 SDK 不含完整网关 UI）。
+重新编译烧录。此后开机不再走 485。若产品是「屏中控 + Zigbee 网关」，请 clone 本仓分支 `product/zb-gw`（`main` 不含完整网关 UI，且不要把该分支 merge 回来）。
 
 ### 3.5 查询当前路由
 
@@ -162,4 +162,4 @@ if (board_uart0_is_zigbee()) {
 | `components/board_bsp/src/board_io_expander.c` | `GPIO_SW` 电平 |
 | `main/main.c` | 开机默认 `claim_rs485` |
 
-现场笔记骨架：[user_notes/SM43P-ESP32/zh/08_Zigbee与RS485切换.md](user_notes/SM43P-ESP32/zh/08_Zigbee与RS485切换.md)
+现场 SOP：[user_notes/SM43P-ESP32/zh/08_Zigbee与RS485切换.md](user_notes/SM43P-ESP32/zh/08_Zigbee与RS485切换.md)

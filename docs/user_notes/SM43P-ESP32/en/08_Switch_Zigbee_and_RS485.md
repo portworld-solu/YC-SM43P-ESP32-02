@@ -1,7 +1,5 @@
 # 8、Switch Zigbee and RS485
 
-> Status: follow-along · UART0 is exclusive; default is RS485
-
 Full circuit and API: [docs/HOWTO_SWITCH_RS485_ZIGBEE.md](../../../HOWTO_SWITCH_RS485_ZIGBEE.md)
 
 ---

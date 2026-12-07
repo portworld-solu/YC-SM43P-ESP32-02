@@ -1,12 +1,12 @@
 # 0、How to use this notebook
 
-> Status: skeleton · delete this line when finished
+Field SOP for **YC-S3-02**. Repo doc index: [docs/README.md](../../../README.md).
 
 ---
 
 ## 1. Prepare
 
-1. Product model: SM43P / ESP32-S3 smart control panel  
+1. Product model: YC-S3-02 / SM-43P-ESP32-S3-02  
 2. Materials: board, Type-C cable, flash tool, firmware package  
 3. Language: Chinese and English notes are paired; step numbers must match  
 
@@ -14,9 +14,7 @@
 
 ## 2. Open the tool / page
 
-1. Open the Youdao notebook: `SM43P-ESP32`  
-[Screenshot: notebook file list]
-
+1. Open `docs/user_notes/SM43P-ESP32/en/` in this repo  
 2. Open notes in order (do not skip)  
 [Screenshot]
 
@@ -43,8 +41,8 @@ Success criteria: the reader knows which note to open next.
 ### 1. Missing note
 
 - Symptom: a numbered note is absent  
-- Method 1: request the latest share link  
-- Method 2: copy skeletons from `docs/user_notes/SM43P-ESP32/`  
+- Method 1: check [docs/README.md](../../../README.md) and this folder’s README  
+- Method 2: look up the same number in the Chinese/English pair  
 
 ### 2. CN/EN step mismatch
 

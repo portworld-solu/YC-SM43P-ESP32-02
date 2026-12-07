@@ -1,7 +1,5 @@
 # 5-1、Temperature / humidity calibration
 
-> Status: skeleton
-
 ---
 
 ## 1. Prepare
@@ -14,7 +12,7 @@
 
 ## 2. Open the tool / page
 
-1. Open `customer_sdk/main/board/aht20_calib.h`  
+1. Open `main/board/aht20_calib.h`  
 [Screenshot]
 
 2. Find OFFSET / SCALE macros (use real names in the file)  

@@ -1,7 +1,5 @@
 # 4、Board interfaces and wiring
 
-> Status: skeleton · capability cards + wiring; do not publish full private pin maps
-
 ---
 
 ## 1. Prepare

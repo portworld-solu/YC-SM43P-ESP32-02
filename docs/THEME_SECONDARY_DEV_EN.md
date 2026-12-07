@@ -1,6 +1,6 @@
 # Customer SDK Secondary Development Overview (Zero to Production Customization)
 
-This guide is for engineers who received `customer_sdk/`: what the project is, what you can change, how to build and flash, Hub themes/icons, the Hub business model, **AHT20 temperature/humidity calibration**, **RS485 / Modbus device control**, plus Wi‑Fi / Bemfa MQTT / Bluetooth extensions.
+This guide is for engineers who received this **YC-S3-02 Hub SDK** (GitHub `main`): what the project is, what you can change, how to build and flash, Hub themes/icons, the Hub business model, **AHT20 temperature/humidity calibration**, **RS485 / Modbus device control**, plus Wi‑Fi / Bemfa MQTT / Bluetooth extensions. UART0 can also switch to Zigbee — [HOWTO](./HOWTO_SWITCH_RS485_ZIGBEE.md).
 
 Treat this directory as a **standalone ESP-IDF project**. Do not mix it with the vendor’s private product repository root.
 
@@ -10,7 +10,8 @@ Treat this directory as a **standalone ESP-IDF project**. Do not mix it with the
 | **This document (English)** | Secondary-development overview (start here) |
 | [api_guide/en/00_secondary_dev.md](./api_guide/en/00_secondary_dev.md) | Mental model + three development styles + learning path |
 | [api_guide/en/guides/G01_modbus_rs485_lvgl.md](./api_guide/en/guides/G01_modbus_rs485_lvgl.md) | **Panel + RS485/Modbus hands-on** (most common) |
-| [api_guide/en/guides/G00_directions.md](./api_guide/en/guides/G00_directions.md) | Seven product fusion directions |
+| [api_guide/en/guides/G00_directions.md](./api_guide/en/guides/G00_directions.md) | Product directions (incl. UART0 mux / gateway branch) |
+| [HOWTO_SWITCH_RS485_ZIGBEE.md](./HOWTO_SWITCH_RS485_ZIGBEE.md) | RS485 ↔ Zigbee on this board |
 
 Chinese API guide: [api_guide/zh/README.md](./api_guide/zh/README.md)
 
@@ -111,12 +112,13 @@ AHT20 ──ui_bg_task──► hub_model.indoor_c / rh ──► theme home T/H
 ## 2. Repository map
 
 ```
-customer_sdk/
-├── README.md / AGENTS.md
+SM-43P-ESP32-S3-02/                 # git clone, branch main
+├── README.md
 ├── docs/
+│   ├── README.md                  # doc index
 │   ├── THEME_SECONDARY_DEV.md     # Chinese edition
 │   ├── THEME_SECONDARY_DEV_EN.md  # this document
-│   └── api_guide/zh|en/           # ★ chaptered API + scenario guides + AI notes
+│   └── api_guide/zh|en/           # ★ chaptered API + scenario guides
 ├── CMakeLists.txt / sdkconfig.defaults / partitions.csv
 ├── main/
 │   ├── main.c                     # boot entry
@@ -149,13 +151,13 @@ Partitions (`partitions.csv`): dual OTA (5M each) + **storage SPIFFS 5M**.
 ### 3.1 Prepare
 
 1. Install **ESP-IDF 5.5.x** and export the environment (`export.ps1` / `export.sh`).
-2. Open **only** the `customer_sdk/` directory.
+2. Open **only** this repo root (the cloned `SM-43P-ESP32-S3-02` folder).
 3. Note your serial port (e.g. `COM5`).
 
 ### 3.2 Commands
 
 ```powershell
-cd <path-to>/customer_sdk
+cd SM-43P-ESP32-S3-02
 idf.py set-target esp32s3
 idf.py build
 idf.py -p COMx flash monitor
@@ -502,7 +504,7 @@ Product direction picker: [G00](./api_guide/en/guides/G00_directions.md)
 
 ## 14. Secondary-development checklist
 
-- [ ] Project root is `customer_sdk/`, target `esp32s3`, IDF 5.5.x  
+- [ ] Project root is this repo, target `esp32s3`, IDF 5.5.x  
 - [ ] `APP_UI_THEME_ID` is one of the ten Hub themes  
 - [ ] `flash` includes storage; `hub_ico` cache count looks normal  
 - [ ] AHT20: log `AHT20 ready`; home T/H shows live values; offset calibrated via `aht20_calib.h`  
@@ -549,10 +551,12 @@ See repo-root `tools/pin_esp_lvgl_port_lvgl.py` (pins esp_lvgl_port → lvgl 8.4
 ## 16. Quick path index
 
 ```
-customer_sdk/
+SM-43P-ESP32-S3-02/
+  docs/README.md                     # doc index
   docs/THEME_SECONDARY_DEV.md        # Chinese overview
   docs/THEME_SECONDARY_DEV_EN.md     # English overview
-  docs/api_guide/en/                 # chapters + G00–G06
+  docs/api_guide/en/                 # chapters + G00–G07 + ch. 21
+  docs/HOWTO_SWITCH_RS485_ZIGBEE.md  # UART0 mux
   main/app_ui_theme_select.h
   main/app/app_api.h                 # open peripheral umbrella
   main/app/examples/                 # bus-bridge sample

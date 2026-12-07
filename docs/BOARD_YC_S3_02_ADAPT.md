@@ -1,4 +1,4 @@
-# YC-S3-02 适配说明（customer_sdk_yc_s3_02）
+# YC-S3-02 适配说明
 
 本文件属于 **YC-S3-02** Hub SDK（GitHub 分支 `main`）。不要把本板 `sdkconfig.board.yc_s3_02.defaults` 合回第一代仓 [YC-SM43P-ESP32-S3](https://github.com/portworld-solu/YC-SM43P-ESP32-S3)。
 
@@ -62,4 +62,4 @@ board_zigbee_probe_result_t zb;
 | `BOARD_ETH_CH390_SPI_CLOCK_MHZ` | 4 |
 | `APP_ENABLE_ALS` / `APP_ENABLE_ZIGBEE` | y |
 
-改引脚后请 `idf.py fullclean` 再编译。完整联调清单可参考 `esp32_s3_frame/docs/TEST_PLAN.md`。
+改引脚后请 `idf.py fullclean` 再编译。函数表：[DEV_API.md](./DEV_API.md)。UART0 切换：[HOWTO_SWITCH_RS485_ZIGBEE.md](./HOWTO_SWITCH_RS485_ZIGBEE.md)。

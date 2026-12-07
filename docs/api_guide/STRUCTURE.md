@@ -1,29 +1,24 @@
-# API 手册维护说明
+# 本手册怎么用
+
+`api_guide` 是二次开发主线。硬件、分支、开箱步骤不在这里展开，用仓库其它客户文档。
+
+## 阅读顺序
+
+1. [仓库文档总入口](../README.md)  
+2. [00 二次开发怎么开始](zh/00_secondary_dev.md)  
+3. 按目标：[G00 方向](zh/guides/G00_directions.md) 或 [G01 Modbus](zh/guides/G01_modbus_rs485_lvgl.md)  
+4. 本板特有： [21 ALS / Zigbee / RTC](zh/21_als_zigbee_rtc.md) · [HOWTO UART0](../HOWTO_SWITCH_RS485_ZIGBEE.md)  
+5. 查函数：[DEV_API.md](../DEV_API.md) · [头文件索引](zh/A_headers.md)
 
 ## 目录角色
 
 | 路径 | 角色 |
 |------|------|
-| `zh/00_secondary_dev.md` | 二次开发总入口（手写，勿被生成器覆盖） |
-| `zh/guides/G*.md` | 多技术融合场景（手写） |
-| `zh/10/11/14/15_*.md` | 总线/UI 详细章（手写加强） |
-| 其它 `zh/0x_*.md` | 可由 `_gen_chapters.py` 生成 |
-| `main/app/app_modbus_map_config.h` + `app_bus_bridge.*` | 产品默认点表 + 桥接（客户优先改这里） |
-| `main/app/examples/` | 精简桥接参考（可选；勿与产品桥接同编） |
+| `zh/00_secondary_dev.md` | 心智模型、三种改法、学习路径 |
+| `zh/guides/G00–G07` | 产品形态 / 实战 |
+| `zh/01`–`20` | 技术分章 |
+| `zh/21_als_zigbee_rtc.md` | **本板** ALS、UART0 mux、RTC |
+| `en/` | 英文对应章（G07 清单以中文为准） |
 
-## 客户阅读顺序
-
-`00_secondary_dev` → **`AI_DEV` / `AI_CONTEXT`（若用 AI）** → `guides/G00` → `guides/G01` → 技术分章按需
-
-## AI 相关文档（手写）
-
-| 文件 | 用途 |
-|------|------|
-| `zh/AI_CONTEXT.md` | 置顶约束卡，减少幻觉 |
-| `zh/AI_DEV.md` | 工作流、模板提示词、红线审查 |
-| `zh/guides/G06_ai_prompts.md` | 短提示词速查 |
-| 仓库根 `AGENTS.md` | Cursor Agent 入口指针 |
-
-## 生成器注意
-
-`_gen_chapters.py` **不得** `unlink` 整个 `zh/` 再重建。手写文件列表见脚本内 `HAND_WRITTEN`。
+点表与桥接：`main/app/app_modbus_map_config.h`、`app_bus_bridge.*`。  
+精简桥接参考：`main/app/examples/`（勿与产品桥接同编）。

@@ -14,6 +14,9 @@
 | ④ 有线网关 | 以太网 + RS485/Modbus + Hub 运维页 | ★★★ | [G04](./G04_eth_rs485_gateway.md) |
 | ⑤ 全屋场景中控 | ①+②+③ 多入口统一 hub_model | ★★★★ | [G05](./G05_full_fusion.md) |
 | ⑥ 低功耗展示终端 | 待机层 + 背光 + SNTP/Wi-Fi + 只读传感器 | ★★☆ | 见下文「方式 6」 |
+| ⑦ OEM 换皮 | 主题 + SPIFFS 图标 | ★☆☆ | [Hub](../15_hub.md)、[图标](../16_icons.md)、[G07](./G07_theme_parity_checklist.md) |
+| ⑧ 本板 UART0 切换 | RS485 ↔ Zigbee（GT4157） | ★★☆ | [HOWTO](../../../HOWTO_SWITCH_RS485_ZIGBEE.md) · [21](../21_als_zigbee_rtc.md) |
+| ⑨ Zigbee 网关整机 | 屏 + ZYZBP008 Host | ★★★★ | 分支 `product/zb-gw`，勿合回 `main` |
 
 ---
 
@@ -104,7 +107,23 @@ hub_model()->protos[] 更新 Wi-Fi/ETH/RS485 健康度
 
 ## 方式 7 — 主题 OEM 换皮
 
-只改 `ui/themes/` + `spiffs_image/icons`，业务仍走 `hub_model`。适合品牌商快速出货。见 [图标更换](../16_icons.md)、[Hub UI](../15_hub.md)。
+只改 `ui/themes/` + `spiffs_image/icons`，业务仍走 `hub_model`。适合品牌商快速出货。见 [图标更换](../16_icons.md)、[Hub UI](../15_hub.md)、[G07](./G07_theme_parity_checklist.md)。
+
+---
+
+## 方式 8 — 本板 UART0：RS485 ↔ Zigbee
+
+**用户故事：** 同一块 YC-S3-02，有时接 485 空调，有时要探测/使用板上 ZYZBP008。
+
+UART0 只有一条，经 GT4157 **不能同时**接 485 和 Zigbee。出厂 `board_uart0_claim_rs485()`。切法与原理图：[HOWTO](../../../HOWTO_SWITCH_RS485_ZIGBEE.md)。API：[第 21 章](../21_als_zigbee_rtc.md)。
+
+与方式 1 互斥：占 Zigbee 时必须 `app_rs485_set_suspended(true)`，Modbus 桥接应停。
+
+---
+
+## 方式 9 — Zigbee 网关产品（另一分支）
+
+屏中控 + 协调器 Host 是 **`product/zb-gw`**，不是在 `main` 上长期 `claim_zigbee`。见 [BRANCHES.md](../../../BRANCHES.md)。**不要**把该分支 merge 进 `main`。
 
 ---
 
@@ -119,6 +138,8 @@ hub_model()->protos[] 更新 Wi-Fi/ETH/RS485 健康度
 | 「要做完整中控产品」 | 方式 5 |
 | 「只要展示，少交互」 | 方式 6 |
 | 「换 UI 皮肤」 | 方式 7 |
+| 「同一块板要切 Zigbee 模组」 | 方式 8 |
+| 「出厂就是 Zigbee 网关」 | 方式 9（换分支） |
 
 ---
 
@@ -131,9 +152,8 @@ hub_model()->protos[] 更新 Wi-Fi/ETH/RS485 健康度
   main/app/app_*.c     总线 / 蜂鸣 / 共存
   main/main.c          启动钩子
 
-封闭层只调用头文件：
+本仓组件均为可编辑源码：
   hub_model / wifi_* / bt_* / board_*
 ```
 
-下一篇推荐：若你要控实体设备，直接打开 [G01 Modbus+RS485+LVGL](./G01_modbus_rs485_lvgl.md)。  
-若使用 **Cursor / ChatGPT 辅助写代码**，先打开 [AI 协作指南](../AI_DEV.md)，对话置顶 [AI_CONTEXT.md](../AI_CONTEXT.md)。
+下一篇：控实体设备打开 [G01](./G01_modbus_rs485_lvgl.md)；切 UART0 打开 [HOWTO](../../../HOWTO_SWITCH_RS485_ZIGBEE.md)。

@@ -1,12 +1,10 @@
 # A、API and path cheat sheet
 
-> Status: skeleton · appendix for developers; not the first open-box note
-
 ---
 
 ## 1. Prepare
 
-1. Project root: `customer_sdk/`  
+1. Project root: this repo (`SM-43P-ESP32-S3-02`, branch `main`)  
 2. Open peripherals: `#include "app_api.h"`  
 3. State machine: `#include "hub_model.h"`  
 

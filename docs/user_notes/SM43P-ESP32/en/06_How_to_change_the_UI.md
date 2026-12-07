@@ -1,7 +1,5 @@
 # 6、How to change the UI
 
-> Status: skeleton · UI / theme only; no blocking bus I/O in this note
-
 ---
 
 ## 1. Prepare

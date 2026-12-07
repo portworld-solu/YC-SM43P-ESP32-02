@@ -1,13 +1,11 @@
 # 5、How to change parameters
 
-> Status: skeleton · index only; split details into 5-1 / 5-2
-
 ---
 
 ## 1. Prepare
 
 1. Able to build Customer SDK (or follow vendor change process)  
-2. Project root must be `customer_sdk/`  
+2. Project root must be this repo (`SM-43P-ESP32-S3-02`)  
 3. IDF **5.5.x**, target `esp32s3`  
 4. Most changes need **rebuild + flash** (except runtime APIs)  
 
@@ -15,7 +13,7 @@
 
 ## 2. Open the tool / page
 
-1. Open `customer_sdk/` in the editor  
+1. Open this repo root in the editor  
 [Screenshot]
 
 2. Prefer `main/` / themes / map; edit BSP only for hardware ports  

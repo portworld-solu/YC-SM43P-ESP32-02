@@ -1,7 +1,5 @@
 # 8、Zigbee 与 RS485 功能切换
 
-> 状态：可跟做 · UART0 互斥，默认 485
-
 完整电路与 API 说明：[docs/HOWTO_SWITCH_RS485_ZIGBEE.md](../../../HOWTO_SWITCH_RS485_ZIGBEE.md)
 
 ---

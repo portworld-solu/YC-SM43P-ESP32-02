@@ -25,8 +25,8 @@ Headers:
 
 | Item | Default | Notes |
 |------|---------|-------|
-| UART | `UART_NUM_0` | Pair with USB-JTAG console |
-| TX / RX | GPIO 43 / 44 | WithTheWind-validated |
+| UART | `UART_NUM_0` | USB-JTAG console; **muxed with Zigbee on this board** |
+| TX / RX | GPIO 43 / 44 | GT4157 COM; default NO → RS485 |
 | DE | `app_gpio_out_set(true)` to transmit | High = TX, low = RX |
 | Baud | 115200 8N1 | Overridable via config |
 
@@ -39,6 +39,8 @@ cfg.rx_gpio = /* ... */;
 cfg.baud = 9600;
 app_rs485_init(&cfg);
 ```
+
+On YC-S3-02 UART0 is exclusive with Zigbee (GT4157). Boot calls `board_uart0_claim_rs485()`. After claiming Zigbee, call `app_rs485_set_suspended(true)`. SOP: [HOWTO](../../HOWTO_SWITCH_RS485_ZIGBEE.md). APIs: [chapter 21](./21_als_zigbee_rtc.md).
 
 ---
 

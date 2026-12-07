@@ -1,7 +1,5 @@
 # 7. Control devices over RS485
 
-> Status: follow-along · editable point table + write + status poll
-
 ---
 
 ## Prep

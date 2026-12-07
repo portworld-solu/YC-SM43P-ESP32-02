@@ -15,8 +15,8 @@
 | ⑤ Whole-home scene hub | ①+②+③, one `hub_model` | ★★★★ | [G05](./G05_full_fusion.md) |
 | ⑥ Low-power info display | Ambient + backlight + Wi-Fi/SNTP + sensors | ★★☆ | See “Direction 6” below |
 | ⑦ OEM reskin | Themes + SPIFFS icons | ★☆☆ | [Hub](../15_hub.md), [Icons](../16_icons.md) |
-
-Using AI? Pin [AI_CONTEXT](../AI_CONTEXT.md) and read [AI_DEV](../AI_DEV.md).
+| ⑧ UART0 mux (this board) | RS485 ↔ Zigbee (GT4157) | ★★☆ | [HOWTO](../../../HOWTO_SWITCH_RS485_ZIGBEE.md) · [21](../21_als_zigbee_rtc.md) |
+| ⑨ Zigbee gateway product | Panel + ZYZBP008 Host | ★★★★ | Branch `product/zb-gw`; do not merge into `main` |
 
 ---
 
@@ -107,7 +107,19 @@ RS485 can stay off; orthogonal to direction 1.
 
 ## Direction 7 — OEM theme reskin
 
-Edit only `ui/themes/` + `spiffs_image/icons`; business still uses `hub_model`. Fast for branding.
+Edit only `ui/themes/` + `spiffs_image/icons`; business still uses `hub_model`. Fast for branding. Theme checklist (ZH): [G07](../../zh/guides/G07_theme_parity_checklist.md).
+
+---
+
+## Direction 8 — UART0 RS485 ↔ Zigbee (this board)
+
+One UART0, GT4157 mux, **not simultaneous**. Boot calls `board_uart0_claim_rs485()`. SOP: [HOWTO](../../../HOWTO_SWITCH_RS485_ZIGBEE.md). APIs: [chapter 21](../21_als_zigbee_rtc.md). Exclusive with direction 1 while Zigbee owns UART0.
+
+---
+
+## Direction 9 — Zigbee gateway product (another branch)
+
+Panel + coordinator Host is **`product/zb-gw`**, not a long-lived `claim_zigbee` on `main`. See [BRANCHES.md](../../../BRANCHES.md). Do **not** merge that branch into `main`.
 
 ---
 
@@ -122,6 +134,8 @@ Edit only `ui/themes/` + `spiffs_image/icons`; business still uses `hub_model`. 
 | “Full central panel product” | Direction 5 |
 | “Mostly display, little interaction” | Direction 6 |
 | “New UI skin only” | Direction 7 |
+| “Same board, switch to Zigbee module” | Direction 8 |
+| “Ship a Zigbee gateway” | Direction 9 (other branch) |
 
 ---
 
@@ -134,9 +148,8 @@ Open (editable):
   main/app/app_*.c     bus / beep / coexist
   main/main.c          boot hooks
 
-Closed (headers only):
+All components in this repo are editable source:
   hub_model / wifi_* / bt_* / board_*
 ```
 
-Next: for physical devices open [G01 Modbus + RS485 + LVGL](./G01_modbus_rs485_lvgl.md).  
-For AI-assisted edits open [AI_DEV](../AI_DEV.md) and pin [AI_CONTEXT](../AI_CONTEXT.md).
+Next: field devices → [G01](./G01_modbus_rs485_lvgl.md). UART0 mux → [HOWTO](../../../HOWTO_SWITCH_RS485_ZIGBEE.md).

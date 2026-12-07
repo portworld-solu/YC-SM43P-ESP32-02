@@ -187,19 +187,6 @@ ui/themes/<other>/home.c
 
 ---
 
-## 7. React 前端镜像（`lvgl-front/`）
+## 7. 自检
 
-固件 slate 行为已在 React 预览中对齐（仓库上级 `lvgl-front/`，非 customer_sdk 内）：
-
-| React 文件 | 对齐内容 |
-|------------|----------|
-| `lvgl-theme-hubs.jsx` → `ThemeHubSlate` | WiFi→`network`；全宽气候→`sensor_cal`；去 Power；四房间分图标 |
-| `lvgl-theme-hubs.jsx` → `ThemeHubSand` | 四房间可滚；WiFi→`network`；气候→`sensor_cal` |
-| `lvgl-icons.jsx` | `roomLiving/Bed/Kitchen/Study`、`lang`、`mqtt`、`rs485`、`forRoom`/`forProto` |
-| `lvgl-basic-pages.jsx` | 语言 A/中；传感校准页 `TplSensorCal` |
-| `lvgl-hub-app.jsx` | 默认 `lang: en`；总线按协议选图标；路由 `sensor_cal` |
-| `lvgl-widgets.jsx` | Switch 与 Dimmer 同构：顶栏 badge\|pwr → 标题\|ON/OFF |
-
-## 8. 自检口令（给 AI / 同事）
-
-> 对照 `docs/api_guide/zh/guides/G07_theme_parity_checklist.md`，把主题 `<id>` 的 `home.c` 对齐 slate：NETWORK、SENSOR_CAL、去电源卡、`hub_ico_for_room(i)`@24；不要改 `hub_room_ui` 布局与 SPIFFS 文件名。React 预览改 `lvgl-front/`。
+对照本清单，把主题 `<id>` 的 `home.c` 对齐 slate：NETWORK、SENSOR_CAL、去电源卡、`hub_ico_for_room(i)`@24。不要改 `hub_room_ui` 布局与 SPIFFS 文件名。

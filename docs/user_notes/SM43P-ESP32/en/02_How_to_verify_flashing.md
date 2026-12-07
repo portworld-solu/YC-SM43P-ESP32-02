@@ -1,7 +1,5 @@
 # 2、How to verify flashing
 
-> Status: skeleton · follows note 1
-
 ---
 
 ## 1. Prepare

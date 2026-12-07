@@ -1,7 +1,5 @@
 # 5-2、Switch UI theme
 
-> Status: skeleton
-
 ---
 
 ## 1. Prepare

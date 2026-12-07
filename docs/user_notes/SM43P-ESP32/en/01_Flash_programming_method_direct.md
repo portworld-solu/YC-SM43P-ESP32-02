@@ -1,6 +1,5 @@
 # 1、Flash programming method (direct programming)
 
-> Status: body already exists in Youdao · this file is a repo checklist  
 > Fill flash addresses from your real partition table / CSV.
 
 ---

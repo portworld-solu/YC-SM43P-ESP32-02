@@ -5,6 +5,8 @@
 | Feature | Header |
 |---------|--------|
 | Umbrella include | `main/app/app_api.h` |
+| Board umbrella | `main/app/board_api.h` |
+| Board self-test | `main/app/app_board_test.h` |
 | Beep pulse | `main/app/app_beep.h` |
 | Coexistence | `main/app/app_coexist.h` |
 | GPIO_OUT / DE | `main/app/app_gpio_out.h` |
@@ -25,10 +27,16 @@
 | Wi-Fi | `wifi_management.h` |
 | MQTT | `wifi_bemfa_client.h` |
 | Bluetooth | `bt_management.h` / `bt_proto.h` |
-| Ethernet | `board_ethernet_ch390.h` |
+| Ethernet (high-level) | `board_eth.h` |
+| Ethernet (driver) | `board_ethernet_ch390.h` |
+| ALS / IR | `board_als.h` |
+| Zigbee / UART mux | `board_uart_mux.h` · `board_zigbee.h` |
+| RTC | `board_rtc.h` |
 | Backlight / beep HW | `withthewind_board_lvgl_init.h` |
 | Hub model | `hub_model.h` |
 | Hub UI | `hub_ui.h` |
+
+Full table: [DEV_API.md](../../DEV_API.md)
 
 Minimal reference (optional, no map): `main/app/examples/app_bus_bridge_example.h`
 

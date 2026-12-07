@@ -1,137 +1,25 @@
-# SM43P-ESP32 用户笔记框架
+# 现场 SOP（YC-S3-02）
 
-> 本目录是有道云笔记 **SM43P-ESP32** 的写作骨架。  
-> 风格对齐已完成篇：`1、Flash程序烧录方式(直接烧录)`。  
-> 仓库二次开发手册：`docs/THEME_SECONDARY_DEV.md`、`docs/DEV_API.md`。
+开箱、烧录、接线、换皮。二次开发请转 [THEME_SECONDARY_DEV.md](../../THEME_SECONDARY_DEV.md) 与 [api_guide](../../api_guide/zh/README.md)。
 
 | 语言 | 目录 |
 |------|------|
 | 中文 | [zh/](./zh/) |
 | English | [en/](./en/) |
-| 空白模板 | [_TEMPLATE.md](./_TEMPLATE.md) |
 
----
+建议阅读顺序：
 
-## 1. 文档定位
+| # | 中文 | English |
+|---|------|---------|
+| 00 | [文档说明与阅读顺序](./zh/00_文档说明与阅读顺序.md) | [How to use this notebook](./en/00_How_to_use_this_notebook.md) |
+| 01 | [Flash 烧录](./zh/01_Flash程序烧录方式_直接烧录.md) | [Flash programming](./en/01_Flash_programming_method_direct.md) |
+| 02 | [烧录结果确认](./zh/02_烧录结果怎么确认.md) | [Verify flashing](./en/02_How_to_verify_flashing.md) |
+| 03 | [设备功能](./zh/03_设备功能说明.md) | [Device features](./en/03_Device_features.md) |
+| 04 | [接口与接线](./zh/04_开发板接口与接线.md) | [Board interfaces](./en/04_Board_interfaces_and_wiring.md) |
+| 05 | [改参数](./zh/05_参数修改方法.md) | [Change parameters](./en/05_How_to_change_parameters.md) |
+| 06 | [换皮](./zh/06_操作界面修改_换皮.md) | [Change the UI](./en/06_How_to_change_the_UI.md) |
+| 07 | [屏控 RS485](./zh/07_用屏控RS485设备.md) | [RS485 control](./en/07_Control_devices_over_RS485.md) |
+| 08 | [Zigbee 与 RS485 切换](./zh/08_Zigbee与RS485切换.md) | [Switch Zigbee and RS485](./en/08_Switch_Zigbee_and_RS485.md) |
+| A | [API 路径速查](./zh/A_API与文件路径速查.md) | [API cheat sheet](./en/A_API_and_path_cheat_sheet.md) |
 
-| 材料 | 读者 | 写法 |
-|------|------|------|
-| **本笔记（有道 / 本目录）** | 开箱、现场、集成 | 一步一图、准备→操作→排障 |
-| **THEME / api_guide** | 二次开发工程师 | API、架构、红线、场景指南 |
-
-笔记里只写「怎么做」；需要源码细节时，文末加一行指向仓库路径即可。
-
----
-
-## 2. 命名与成对规则
-
-1. **一篇笔记 = 一件可完成的任务**  
-2. 标题格式：`序号、动作名（范围限定）`  
-3. **中英各一篇、同序号、同标题树**，文件夹内并排  
-4. 文件名、按钮名、宏、日志原文：**中英都不翻译**  
-5. 先定中文标题树，英文只换句子，**不增删步骤**
-
-示例：
-
-```text
-1、Flash程序烧录方式(直接烧录)
-1、Flash programming method (direct programming)
-```
-
----
-
-## 3. 单篇固定结构（必须遵守）
-
-```text
-N、标题（括号限定范围）
-
-一、准备
-  1、…（文件 / 硬件 / 软件 / 前置状态）
-二、打开位置
-  1、…  [截图]
-三、详细操作
-  1、…  [截图]
-  2、…  [截图]
-  … 子步骤继续编号
-四、特殊情况
-  1、失败情况一
-     现象 / 原因 / 方法1 / 方法2  [截图]
-  2、失败情况二
-```
-
-英文对应：
-
-```text
-N、Title (scope)
-
-1. Prepare
-2. Open the tool / page
-3. Detailed steps
-4. Troubleshooting
-```
-
-成功判据写在「详细操作」最后一步（屏上应看到什么 / 工具提示什么）。
-
----
-
-## 4. 写作清单（填内容时勾选）
-
-- [ ] 标题是用户任务，不是模块名  
-- [ ] 每步一句动作：点击 / 选择 / 填入 / 勾选 / 长按  
-- [ ] 需要点哪里就跟一张图；红框只框当前步骤  
-- [ ] 「特殊情况」有：现象 → 原因 → 可执行处理  
-- [ ] 中英文步骤数一致  
-- [ ] 未把未公开内部细节当产品 API 写进笔记  
-
----
-
-## 5. 笔记本目录（建议顺序）
-
-| 序号 | 中文 | English | 骨架文件 | 状态 |
-|------|------|---------|----------|------|
-| 0 | 文档说明与阅读顺序 | How to use this notebook | `00_*` | 骨架 |
-| 1 | Flash程序烧录方式(直接烧录) | Flash programming method (direct programming) | `01_*` | 已有正文，骨架作校对 |
-| 2 | 烧录结果怎么确认 | How to verify flashing | `02_*` | 骨架 |
-| 3 | 设备功能说明 | Device features | `03_*` | 骨架 |
-| 4 | 开发板接口与接线 | Board interfaces and wiring | `04_*` | 骨架 |
-| 5 | 参数修改方法 | How to change parameters | `05_*` | 骨架 |
-| 5-1 | 温湿度示值校准 | Temperature / humidity calibration | `05-1_*` | 骨架 |
-| 5-2 | 切换界面主题 | Switch UI theme | `05-2_*` | 骨架 |
-| 6 | 操作界面修改(换皮) | How to change the UI | `06_*` | 骨架 |
-| 7 | 用屏控 RS485 设备 | Control devices over RS485 | `07_*` | 骨架 |
-| 8 | Zigbee 与 RS485 功能切换 | Switch Zigbee and RS485 | `08_*` | 完成 |
-| A | API 与文件路径速查 | API and path cheat sheet | `A_*` | 骨架 |
-
-状态约定：`骨架` = 待填正文与截图；完成后把本表状态改为 `完成`。
-
----
-
-## 6. 与仓库文档的跳转
-
-| 笔记任务 | 仓库对照（给开发深入读） |
-|----------|--------------------------|
-| 烧录 / 确认 | `api_guide/*/02_build.md`、`THEME_SECONDARY_DEV.md` §烧录 |
-| 设备 / 开发板 | `THEME_SECONDARY_DEV.md` §1 |
-| 参数 / 主题 | `aht20_calib.h`、`15_hub.md`、`16_icons.md` |
-| RS485 屏控 | `guides/G01_modbus_rs485_lvgl.md`、`app_modbus_map_config.h`、`app_bus_bridge.*` |
-| API | `app_api.h`、`A_headers.md` |
-
----
-
-## 7. 迁入有道云的建议
-
-1. 笔记本名：`SM43P-ESP32`  
-2. 按上表序号新建笔记，中英并排  
-3. 把本目录 `zh/`、`en/` 中标题树粘贴进去  
-4. 将 `[截图]` 换成实际图；把 `TODO:` 行改成正式句子后删除 `TODO` 标记  
-5. 附录 `A` 可放笔记本末尾，现场用户可不看  
-
----
-
-## 8. 下一步建议写作顺序
-
-1. 用 `01` 校对 Flash 地址表是否写全  
-2. 写 `02`（烧录确认）——承接第 1 篇  
-3. 写 `03` + `04`（功能与接线）  
-4. 写 `05-1` / `05-2` / `06`（参数与界面）  
-5. 需要控现场设备时再写 `07` + `A`
+第 08 篇对应仓库 [HOWTO_SWITCH_RS485_ZIGBEE.md](../../HOWTO_SWITCH_RS485_ZIGBEE.md)（含原理图）。

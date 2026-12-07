@@ -30,6 +30,8 @@ ESP-IDF 5.5 / LVGL 8 / Hub 主题 / Wi‑Fi·MQTT / BLE / RS485。板上有 Zigb
 
 开机占用 UART0 做 ASH/EZSP（可回落知易 `0xFE`）。屏上：设置 → Zigbee 组网 → 入网 → 选房。该分支文档：`docs/ZIGBEE_GUIDE.md`、`docs/PRODUCT_ZB_GW_OVERVIEW.md`。
 
+**仓库策略：** 网关继续留在本仓 **`product/zb-gw`**，**不要**把它改成这个仓的 `main`（默认克隆必须仍是 RS485 Hub SDK）。也不要 merge 进 `main`。若网关作为独立 SKU 对外克隆，再另开仓（建议名 `YC-SM43P-ESP32-02-zb-gw`，仓内 `main` = 网关），做法对齐第一代 Hub SDK vs HA 面板分仓。
+
 ## `product/efc` — LVGL9 表情 / GIF
 
 保留显示 / 触摸 / SPIFFS，**不启动 Hub**。触控顶部 EFC / GIF；资源在 `spiffs_image/efc`、`spiffs_image/gif`。必须刷 **storage** 分区。
